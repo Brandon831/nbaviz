@@ -4,7 +4,12 @@ name: Update NBA dashboard
 # One-time setup: in the repository, open Settings > Pages and set Source to "GitHub Actions".
 on:
   schedule:
-    - cron: '30 11 * * *'      # 11:30 UTC, about 7:30 in the morning Eastern, after the previous night's games are posted
+    # Four passes a day, because the source sometimes posts the previous night's games late. Times are UTC: 11:30 is 6:30 am Eastern
+    # (7:30 in summer), then 15:30, 19:30 and 23:30. A run with no new data rebuilds the same page, which is harmless.
+    - cron: '30 11 * * *'
+    - cron: '30 15 * * *'
+    - cron: '30 19 * * *'
+    - cron: '30 23 * * *'
   workflow_dispatch:           # also lets you run it by hand from the Actions tab
 
 permissions:
