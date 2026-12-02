@@ -1060,6 +1060,11 @@ def main():
         CURRENT = a.current; SEASONS = list(range(CURRENT - 4, CURRENT + 1))
     if not a.no_refresh:
         for kind in ('pbp', 'box', 'sched'): fetch(a.raw, kind, CURRENT, refresh=True)
+        try:   # when the source last published this season's play-by-play, so a stale page can be told apart from a late build
+            import email.utils
+            with urllib.request.urlopen(urllib.request.Request(f'{RELEASES}/espn_nba_pbp/play_by_play_{CURRENT}.parquet', method='HEAD'), timeout=20) as r: lm = r.headers.get('Last-Modified')
+            if lm: print('source play-by-play last published:', email.utils.parsedate_to_datetime(lm).strftime('%Y-%m-%d %H:%M UTC'), file=sys.stderr)
+        except Exception: pass
     shot, leaders = build_blocks(a.raw)
     awards = json.load(open(os.path.join(HERE, 'static', 'awards.json')))
     af = os.path.join(HERE, 'static', 'awardfit.json'); leaders['awardfit'] = json.load(open(af)) if os.path.exists(af) else {}   # fitted team-record weights and vote-share temperatures (refit_awards.py), read by the models and the page
