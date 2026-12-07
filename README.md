@@ -352,6 +352,14 @@ shows but every data-driven tab is blank. The markers are now written so a lefto
 a template without the photo marker, and `check_build.py` fails on any leftover marker and runs `node --check` on every script block
 (the GitHub runner has node). Still: when you take files from a package, take `nba_build.py`, `template.html` and `check_build.py` together.
 
+## When the site updates
+
+The workflow runs four times a day (11:30, 15:30, 19:30 and 23:30 UTC) because the source posts the previous night's games at a time of
+its own: on 2 December 2026 the play-by-play file was published at 13:01 UTC, after the old single 11:30 run. The build logs
+"source play-by-play last published: ..." (from the release asset's Last-Modified header), so a page that is a day behind can be told
+apart from a run that never happened: if the source timestamp is old, the source is late; if it is fresh and the page is not, look at the
+Actions tab. A run with no new data rebuilds the same page, which costs a couple of minutes and nothing else.
+
 ## Good to know
 
 - Shot locations are ESPN's, so zone totals will not match NBA.com exactly. Free throws, heaves beyond 40
