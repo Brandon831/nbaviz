@@ -634,6 +634,33 @@ th[aria-sort=ascending]::after{content:" \25B2";font-size:.75em;color:var(--mute
 .tyblock{margin:0 0 20px}.typad{padding:14px 16px 12px}
 .tyhd{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 10px}.tyhd h2{font:800 24px/1 var(--head);margin:0}.tyhd a{font-size:13.5px;font-weight:600;white-space:nowrap}
 .tynote{margin:8px 0 0}
+/* the night's top scorer: a band in his team's colors (NBA_THEME's masthead recipe for that team, set inline as --tb, --ta, --tm) with
+   ESPN's photo of him standing on its bottom edge. The reader's browser fetches the photo; if it does not come, the band closes up */
+.tytop{position:relative;overflow:hidden;display:flex;align-items:center;gap:8px 24px;margin:0 0 10px;padding:16px 26px 16px 18px;border-radius:4px;background:var(--tb,var(--mast));color:var(--mast-ink)}
+.tytop.has-photo{min-height:172px;padding-left:252px}
+.tytop-ph{position:absolute;left:12px;bottom:0;height:calc(100% - 8px);max-height:164px;width:auto;pointer-events:none}
+.tytop-t{min-width:0}
+.tytop-k{font-size:13.5px;font-weight:600;color:var(--tm,var(--mast-muted))}
+.tytop h3{font:800 40px/1 var(--head);margin:4px 0 9px}
+.tytop p{margin:0;font-size:15px;line-height:1.45;color:var(--tm,var(--mast-muted))}
+.tytop p.tytop-g{color:var(--mast-ink)}
+.tytop [data-pid]:focus-visible{outline-color:var(--mast-ink)}
+.tytop-n{flex:none;margin-left:auto;text-align:center}
+.tytop-n b{display:block;font:800 112px/.8 var(--head);font-variant-numeric:tabular-nums;color:var(--ta,var(--gold))}
+.tytop-n span{display:block;margin-top:10px;font:700 18px/1 var(--head);color:var(--tm,var(--mast-muted))}
+@media (max-width:900px){   /* a narrower window: everything a size down */
+  .tytop.has-photo{min-height:140px;padding-left:200px}.tytop-ph{left:10px;max-height:132px}
+  .tytop h3{font-size:34px;margin:3px 0 7px}.tytop p{font-size:14.5px}.tytop-n b{font-size:88px}.tytop-n span{font-size:16px;margin-top:8px}
+}
+@media (max-width:720px){   /* a phone: the words first, then the photo and the number side by side along the bottom */
+  .tytop,.tytop.has-photo{flex-direction:column;align-items:stretch;gap:6px;min-height:0;padding:12px 14px}
+  .tytop.has-photo{padding-bottom:0}
+  .tytop h3{font-size:30px}
+  .tytop-n{display:flex;align-items:baseline;gap:8px;margin:4px 0 0}
+  .tytop.has-photo .tytop-n{align-items:center;justify-content:flex-end;min-height:108px;padding-left:150px}
+  .tytop-n b{font-size:72px}.tytop-n span{margin:0}
+  .tytop-ph{left:6px;height:104px;max-height:none}
+}
 .scstrip{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
 .sc{position:relative;background:var(--surface);border:1px solid var(--rule);border-radius:4px;padding:10px 12px 10px 10px;display:flex;flex-direction:column;gap:4px}
 .sc.mem{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
@@ -4739,7 +4766,7 @@ function init(){
     '<section class="card aboutsec"><h2>What is here</h2><dl class="about"><dt>Shot Charts</dt><dd>Every tracked shot since 2002-03 by zone (seasons before 2022-23 load when picked), with filters, comparisons, a difference map, shot quality against expectation, career arcs and shot-profile twins.</dd><dt>League Leaders</dt><dd>Fourteen leaderboards, per game or season totals.</dd><dt>Awards Watch</dt><dd>Top-5 candidates for six awards, shown as predicted shares of the vote, and projected All-NBA, All-Defensive and All-Rookie teams, from stat models calibrated on the real voting since 2003-04, plus a day-by-day tracker of each race this season.</dd><dt>League Scoreboard</dt><dd>Every game day\u2019s scores with full box scores, score flow and shot maps, plus the standings.</dd><dt>Team Stats</dt><dd>Any two of 42 team statistics against each other, lineups and pairs, and defense shot charts.</dd><dt>Player Stats</dt><dd>Any two of about 40 player statistics against each other, including on/off ratings.</dd><dt>Projections</dt><dd>Projected wins and playoff odds, and how hard each team\u2019s schedule ahead is.</dd><dt>'+esc(window.NBA_ARENA_NAME || 'The Grindhouse')+'</dt><dd>Your favorite team\u2019s home, named after its arena: standing, next game, matchup preview, results, rotation, lineups and season trend.</dd></dl></section>'+
     '<section class="card aboutsec"><h2>How well the models reproduce history</h2><div id="ab-score"></div></section>'+
     (L.backtest && L.backtest.length ? '<section class="card aboutsec" id="ab-hist"><h2>The same models on every season since 2002-03</h2><p class="smn">The Rookie ladder, the All-NBA rule and the Clutch formula were set while looking at 2022-23 to 2025-26, so the seasons before that are a true out-of-sample test for them. The defensive ballot weights, the MVP and Sixth Man team-success weights and the Most Improved rules were fitted on the real voting and awards of all of these seasons, each held out in turn when tested. Each cell is where the real winner ranked (lower is better); the team columns are how many of the real selections the model\u2019s picks included.</p><div id="ab-hist-body"></div></section>' : '')+
-    '<section class="card aboutsec"><h2>Things to keep in mind</h2><ul class="about"><li>Everything comes from ESPN play-by-play and box scores, republished by sportsdataverse. Shot locations are ESPN\u2019s, so totals will not match NBA.com exactly.</li><li>Shots farther than 40 feet, free throws, All-Star games and the NBA Cup final are left out of the shot totals.</li><li>The stand-ins for tracking data (catch-and-shoot style versus off the dribble) read ESPN\u2019s shot descriptions; they work best on threes. Screens, pick-and-roll and defender distance are not in this data at all.</li><li>On/off ratings and lineups are rebuilt from substitution records and used only for games where every player\u2019s rebuilt minutes agree with the box score (about 97% of games). They are noisy, especially early in a season.</li><li>Ratings are per 100 possessions with possessions estimated from the box score, so they will not match NBA.com to the decimal.</li><li>The projections ignore injuries, trades and tiebreaker rules, and the schedule data is missing the last two games per team.</li><li>Early in a season every list is a small sample and will keep reshuffling.</li>'+(window.NBA_ARCHIVE && window.NBA_ARCHIVE.keys().length ? '<li>Seasons before the last five are kept in separate files and load when you pick them (about 1 to 2 MB each) on the Shot Charts, Team Stats, Player Stats and defense-chart season menus. The Awards Watch, League Scoreboard, Projections and Grindhouse tabs cover the last five seasons only. Before 2017-18 ESPN\u2019s substitution records are too thin to rebuild lineups, so those seasons have no on/off or lineup figures; each season menu says so. Old franchises appear under today\u2019s codes (Seattle as OKC, New Jersey as BKN).</li>' : '')+'</ul></section>';
+    '<section class="card aboutsec"><h2>Things to keep in mind</h2><ul class="about"><li>Everything comes from ESPN play-by-play and box scores, republished by sportsdataverse. Shot locations are ESPN\u2019s, so totals will not match NBA.com exactly.</li><li>The photo of the night\u2019s top scorer on Today is ESPN\u2019s headshot. It is the one picture the page does not carry itself: your browser fetches it from ESPN\u2019s image server when the page opens, and the band stands without it if it does not come.</li><li>Shots farther than 40 feet, free throws, All-Star games and the NBA Cup final are left out of the shot totals.</li><li>The stand-ins for tracking data (catch-and-shoot style versus off the dribble) read ESPN\u2019s shot descriptions; they work best on threes. Screens, pick-and-roll and defender distance are not in this data at all.</li><li>On/off ratings and lineups are rebuilt from substitution records and used only for games where every player\u2019s rebuilt minutes agree with the box score (about 97% of games). They are noisy, especially early in a season.</li><li>Ratings are per 100 possessions with possessions estimated from the box score, so they will not match NBA.com to the decimal.</li><li>The projections ignore injuries, trades and tiebreaker rules, and the schedule data is missing the last two games per team.</li><li>Early in a season every list is a small sample and will keep reshuffling.</li>'+(window.NBA_ARCHIVE && window.NBA_ARCHIVE.keys().length ? '<li>Seasons before the last five are kept in separate files and load when you pick them (about 1 to 2 MB each) on the Shot Charts, Team Stats, Player Stats and defense-chart season menus. The Awards Watch, League Scoreboard, Projections and Grindhouse tabs cover the last five seasons only. Before 2017-18 ESPN\u2019s substitution records are too thin to rebuild lineups, so those seasons have no on/off or lineup figures; each season menu says so. Old franchises appear under today\u2019s codes (Seattle as OKC, New Jersey as BKN).</li>' : '')+'</ul></section>';
   el('ab-score').innerHTML = scorecard();
   if (L.backtest && L.backtest.length) el('ab-hist-body').innerHTML = histTable();
   LIB.toolbar(el('view-about').querySelectorAll('.aboutsec')[2], [{label:'Download scorecard (CSV)', run:function(){ return LIB.saveTableCsv(el('ab-score').querySelector('table'), 'model-scorecard.csv'); }}]);
@@ -4850,6 +4877,36 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
       (sim ? '<div class="tyodds"><div class="tystack" title="Top six '+pct(sim.top6)+', play-in '+pct(sim.playin)+', out '+pct(sim.out)+'"><span class="o1" style="width:'+(100*sim.top6).toFixed(1)+'%"></span><span class="o2" style="width:'+(100*sim.playin).toFixed(1)+'%"></span><span class="o3" style="width:'+(100*sim.out).toFixed(1)+'%"></span></div><div class="tykey"><span><i class="o1"></i>top six <b>'+pct(sim.top6)+'</b></span><span><i class="o2"></i>play-in <b>'+pct(sim.playin)+'</b></span><span><i class="o3"></i>out <b>'+pct(sim.out)+'</b></span><span class="tywins">projected <b>'+sim.exp.toFixed(0)+'</b> wins <span class="smn">('+sim.p10+'\u2013'+sim.p90+')</span></span>'+(trend !== null ? '<span class="tytrend '+(trend >= 0 ? 'up' : 'down')+'">'+(trend >= 0 ? '\u25B2' : '\u25BC')+' '+Math.abs(trend).toFixed(1)+' <span class="smn">rating this week</span></span>' : '')+'</div></div>' : '')+nx;
   }
   function ordinal(n){ var s = ['th','st','nd','rd'], v = n % 100; return n + (s[(v-20)%10] || s[v] || s[0]); }
+  /* the night's top scorer, from every line of that day's box scores: most points, then fewer minutes (the build's rule for a game's top
+     scorer); anyone else on the same points is named as well. A game without a box score puts forward the top scorer on its schedule row. */
+  function topScorer(games){
+    var box = {}, all = []; (L.gbox || []).forEach(function(g){ box[g[0]] = g; });
+    games.forEach(function(r){
+      var g = box[r[13]], n = 0;
+      if (g) [[g[2], r[3], r[2]], [g[3], r[2], r[3]]].forEach(function(s){ (s[0] || []).forEach(function(ln){ n++; all.push({pid:ln[0], pts:ln[2], min:ln[1], team:s[1], opp:s[2], r:r, ln:ln}); }); });
+      if (!n && r[12]) all.push({pid:r[12], name:r[9], pts:r[11], min:99, team:r[10], opp:r[10] === r[2] ? r[3] : r[2], r:r, ln:null});
+    });
+    all.sort(function(a, b){ return b.pts - a.pts || a.min - b.min; });
+    return all.length ? {top:all[0], tied:all.filter(function(x, i){ return i && x.pts === all[0].pts; })} : null;
+  }
+  /* his band: the name, the game, the line and the points, in his team's masthead colors whatever the favorite team is, with ESPN's
+     headshot (a 600 x 436 cutout, addressed by the same player id the data uses; the half-size copy for ordinary screens) */
+  function topHtml(games){
+    var t = topScorer(games); if (!t) return '';
+    var p = t.top, r = p.r, ln = p.ln, away = p.team === r[2], mine = away ? r[5] : r[6], theirs = away ? r[6] : r[5];
+    var tk = window.NBA_THEME ? window.NBA_THEME.tokens(window.NBA_THEME.palette(p.team, L.tcolors), false) : {};
+    var vars = [['--tb', '--mast'], ['--ta', '--gold'], ['--tm', '--mast-muted']].filter(function(v){ return tk[v[1]]; }).map(function(v){ return v[0]+':'+tk[v[1]]; }).join(';');
+    var who = function(x){ return '<span data-pid="'+x.pid+'" role="link" tabindex="0" title="Open this player’s shot chart">'+esc(x.name || LIB.pname(x.pid))+'</span>'; };
+    var line = ln ? [ln[9]+'-'+ln[10]+' FG, '+ln[11]+'-'+ln[12]+' 3P, '+ln[13]+'-'+ln[14]+' FT', [ln[3]+' reb', ln[4]+' ast'].concat(ln[5] >= 2 ? [ln[5]+' stl'] : [], ln[6] >= 2 ? [ln[6]+' blk'] : []).join(', '), ln[1]+' min'].join(' · ') : '';
+    var full = 'https://a.espncdn.com/i/headshots/nba/players/full/'+p.pid+'.png', half = 'https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/'+p.pid+'.png&amp;w=350&amp;h=254';
+    return '<article class="tytop has-photo" aria-label="Top scorer"'+(vars ? ' style="'+vars+'"' : '')+'>'+
+      '<img class="tytop-ph" alt="" decoding="async" referrerpolicy="no-referrer" src="'+half+'" srcset="'+half+' 1x, '+full+' 2x">'+
+      '<div class="tytop-t"><span class="tytop-k">Top scorer</span><h3>'+who(p)+'</h3>'+
+      '<p class="tytop-g">'+esc(NAMES[p.team] || p.team)+(mine > theirs ? ' beat ' : ' lost to ')+esc(NAMES[p.opp] || p.opp)+', '+Math.max(mine, theirs)+'-'+Math.min(mine, theirs)+(r[7] ? ' in overtime' : '')+'</p>'+
+      (line ? '<p>'+line+'</p>' : '')+
+      (t.tied.length ? '<p>Also '+p.pts+': '+t.tied.map(who).join(', ')+'</p>' : '')+
+      '</div><div class="tytop-n"><b>'+p.pts+'</b><span>points</span></div></article>';
+  }
   function render(){
     var rows = L.sched || [], done = rows.filter(function(r){ return r[4] === 1; }), lastDay = done.length ? done.map(function(r){ return r[0]; }).sort().pop() : null;
     var upcoming = rows.filter(function(r){ return r[4] === 0; }).map(function(r){ return r[0]; }).sort(), nextDay = upcoming.length ? upcoming[0] : null;
@@ -4857,13 +4914,15 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     var built = (L.builtAt || '').slice(0, 10);
     el('view-today').innerHTML =
       '<div class="tyhero"><h1>Today</h1><p class="lede">'+esc(dayLabel(built || L.asof))+'. Data through '+esc(dayLabel(L.asof))+': '+L.games+' games.</p></div>'+
-      '<section class="tyblock"><div class="tyhd"><h2>'+(lastDay ? esc(dayLabel(lastDay)) : 'Latest results')+'</h2><a href="#scores">All scores</a></div><div class="scstrip">'+lastGames.map(scoreCard).join('')+'</div></section>'+
+      '<section class="tyblock"><div class="tyhd"><h2>'+(lastDay ? esc(dayLabel(lastDay)) : 'Latest results')+'</h2><a href="#scores">All scores</a></div>'+topHtml(lastGames)+'<div class="scstrip">'+lastGames.map(scoreCard).join('')+'</div></section>'+
       '<section class="tyblock"><div class="tyhd"><h2>'+(nextDay ? 'Next: '+esc(dayLabel(nextDay)) : 'Next games')+'</h2><a href="#projections">Projections</a></div>'+(nextGames.length ? '<div class="scstrip">'+nextGames.map(scoreCard).join('')+'</div>' : '<p class="smn">No games scheduled.</p>')+'<p class="smn tynote">Bars are each side\u2019s win chance from the ratings, rest and the injury report in this build.</p></section>'+
       '<div class="tytwo">'+
         '<section class="card tyblock typad"><div class="tyhd"><h2>Standings</h2><a href="#standings">Full table</a></div><div class="tdconfs">'+standingsHtml()+'</div></section>'+
         '<section class="card tyblock typad tyteam" style="--tc:'+tcol(FAV)+'"><div class="tyhd"><h2>'+esc(NAMES[FAV] || FAV)+'</h2><a href="#hub">Team page</a></div>'+teamHtml()+'</section>'+
       '</div>'+
       '<section class="card tyblock typad"><div class="tyhd"><h2>Award races</h2><a href="#awards">Awards Watch</a></div><div class="tdraces">'+racesHtml()+'</div><p class="smn tynote">Predicted share of the vote if the season ended today.</p></section>';
+    var ph = el('view-today').querySelector('.tytop-ph');   /* no photo of this player, or ESPN out of reach: the band stands without one */
+    if (ph) ph.addEventListener('error', function(){ var band = ph.parentNode; if (band){ band.classList.remove('has-photo'); band.removeChild(ph); } });
   }
   el('view-today').addEventListener('click', function(e){
     var p = e.target.closest ? e.target.closest('[data-pid]') : null; if (p && window.NBA_APP){ window.NBA_APP.openPlayer(+p.getAttribute('data-pid')); return; }
