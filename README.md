@@ -239,7 +239,8 @@ Grindhouse next-game panel itemizes the margin. If the feed cannot be read the p
 
 ## The November 2026 batch: a front page, depth for analysts, and a lighter first load
 
-- **Today** is the landing tab: last night's results with the top-player lines, the next slate with win chances and who is out, a
+- **Today** is the landing tab: last night's results with the top-player lines (and, since December 2026, the night's top scorer
+  with his photo; see below), the next slate with win chances and who is out, a
   standings snapshot (games behind, last five), the five award races as vote shares, and the favorite team's record, odds (4,000
   simulations) and next game. Everything on it is composed from data the other tabs already carry.
 - **Shaded tables.** The Players, Team Stats and standings tables tint each numeric column by percentile (warm is better, lower-is-better
@@ -335,6 +336,16 @@ touch screen is left alone. Chrome drops a cursor image that would cross the edg
 lost along the top, because the picture hangs below the hot spot). The script rewrites the page's `cursor:pointer` rules at load, so
 new rules need nothing special. The images are handed to CSS as `blob:` URLs, not data URIs: a data URI that long, copied by `var()`
 into the style of every clickable element, made a restyle of the Player Stats tab take 200 ms instead of 7.
+
+**The night's top scorer on Today.** Under the date heading, a band names the highest scorer of the last day with games: his points,
+the game, his shooting line, and ESPN's headshot of him standing on the band's bottom edge. The page works it out itself from that
+day's box scores (`gbox`): most points, fewer minutes if two players match (the build's rule for a game's top scorer), and anyone
+else on the same points is named too; a game without a box score puts forward the top scorer on its schedule row. The band takes
+that team's masthead colors from `NBA_THEME`, whatever the favorite team is (all 30 pass: the number at 3.8:1 or better, the small
+text at 7.7:1). The photo is the one image the page does not carry: the reader's browser fetches
+`a.espncdn.com/i/headshots/nba/players/full/<player id>.png` (ESPN's half-size copy on ordinary screens, the 600 px original on dense
+ones, no referrer sent), and if it does not come (no headshot for that player, ESPN out of reach) the band closes up and stands
+without it. Nothing in the build changes, and a cloud session shows the photo only if its environment allows `a.espncdn.com`.
 
 Removed: gradients, shine, drop
 shadows, hover lifts, uppercase tracked labels, pill radii. The shot-chart palette (cold blue, hot ember, teal for shot share) is read
