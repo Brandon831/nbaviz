@@ -348,7 +348,7 @@ masthead colors from `NBA_THEME`, whatever the favorite team is (all 30 pass: th
 **Player photos and the bands they stand on.** Three places show ESPN's headshot of a player: the top-scorer band on Today, the
 player's band at the top of the Shot Charts card (his name and line on his team's colors, the photo at the right, the team's logo
 behind; it replaces the plain heading), and the six leader cards at the top of Awards Watch (each photo on a small panel in the
-team's colors, between the award's name and the player's). `UI.photo(pid, h, cls)` returns the markup; the browser fetches
+team's colors with the team's logo pale behind him, between the award's name and the player's). `UI.photo(pid, h, cls)` returns the markup; the browser fetches
 `a.espncdn.com/.../headshots/nba/players/full/<player id>.png` scaled by ESPN's server to the height shown (a double-size copy for
 dense screens, no referrer sent, loaded as it comes into view): about 11 KB for a card, 40 KB for a band. `UI.band(el, pid, team, h)`
 dresses a band already on the page and replaces the photo only when the player changes, so changing a filter does not reload it.

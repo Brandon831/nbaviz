@@ -402,6 +402,7 @@ canvas:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-ra
 .glph{display:none;position:relative;overflow:hidden;height:94px;margin:3px 0 6px;border-radius:3px;background:var(--tb,var(--mast))}
 .gl.has-photo .glph{display:block}
 .glph .pshot{position:absolute;left:50%;bottom:0;height:88px;width:auto;transform:translateX(-50%)}
+.glph .wmark{left:-14px;height:176%}   /* to the left of the player, so it shows beside him and the panel cuts it off on three sides */
 .gtag{align-self:flex-start;font:600 12px var(--body);border-radius:3px;padding:2px 8px;border:1px solid var(--rule)}
 .gtag.t-close{background:color-mix(in srgb,var(--hot) 18%,transparent);border-color:var(--hot)}
 .gtag.t-narrow{background:color-mix(in srgb,var(--gold) 20%,transparent);border-color:var(--gold)}
@@ -1088,9 +1089,9 @@ document.addEventListener('error', function(e){   /* error events do not bubble,
 }, true);
 /* the team's logo in one color for the back of a band (.wmark): ESPN's dark-background logo turned grey and screened onto the band, so
    its light parts show as a pale tint and its dark parts drop out. A flat silhouette would turn every round logo into a disc. */
-UI.watermark = function(team){
+UI.watermark = function(team, res){   /* res: the picture's size in pixels, 300 unless a small panel asks for less */
   if (!/^[A-Z]{2,4}$/.test(team || '') || UI.logoBad[team]) return '';
-  return '<img class="tlogo wmark" src="'+UI.logoSrc(team, 300, true).replace(/&/g, '&amp;')+'" alt="" decoding="async" referrerpolicy="no-referrer" data-tm="'+team+'" data-on="dark">';
+  return '<img class="tlogo wmark" src="'+UI.logoSrc(team, res || 300, true).replace(/&/g, '&amp;')+'" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-tm="'+team+'" data-on="dark">';
 };
 /* ---------- player photos, and the team-colored bands they stand on ----------
    ESPN's headshot of a player (a 600 x 436 cutout on a clear background), addressed by the player id the data uses and fetched by the
@@ -2765,9 +2766,9 @@ function renderGlance(){
     var gap = b ? a.score - b.score : null, rel = b ? Math.abs(gap) / Math.max(Math.abs(a.score), 1e-9) : 1;
     var tag = rel < 0.03 ? ['close', 'Too close to call'] : rel < 0.10 ? ['narrow', 'Narrow lead'] : ['clear', 'Clear lead'];
     var shown = d.id === 'mip' ? sgn(a.score) : a.score.toFixed(1);
-    var ph = NBA_UI.photo(a.p.pid, 88);   /* the leader's photo on a panel in his team's colors */
+    var ph = NBA_UI.photo(a.p.pid, 88);   /* the leader's photo on a panel in his team's colors, the team's logo pale behind him */
     html += '<div class="gl'+(ph ? ' has-photo' : '')+'" style="--tc:'+(tc || 'transparent')+';'+NBA_UI.tones(a.p.team)+'"><button type="button" class="glgo" data-go="'+d.id+'" title="Jump to this ladder">'+d.t+'</button>'+
-      (ph ? '<span class="glph" data-pid="'+a.p.pid+'" title="Open this player\u2019s shot chart">'+ph+'</span>' : '')+
+      (ph ? '<span class="glph" data-pid="'+a.p.pid+'" title="Open this player\u2019s shot chart">'+NBA_UI.watermark(a.p.team, 200)+ph+'</span>' : '')+
       '<span class="gn" data-pid=""'+a.p.pid+'" role="link" tabindex="0">'+esc(a.p.name)+'</span><span class="gs">'+shown+' <small>'+NBA_UI.logo(a.p.team, 18, {cls:'in'})+esc(a.p.team)+'</small></span>'+
       (b ? '<span class="gg">'+(gap >= 0.05 ? '+'+gap.toFixed(1) : 'level with')+' over '+esc(b.p.name)+'</span>' : '')+
       '<span class="gtag t-'+tag[0]+'" title="The lead as a share of the leader\u2019s score: under 3% is too close to call, under 10% is narrow">'+tag[1]+'</span></div>';
