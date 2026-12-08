@@ -1,0 +1,57 @@
+# NBA Dashboard: notes for Claude Code
+
+A single-page NBA analytics dashboard built from ESPN play-by-play and box scores (via the sportsdataverse mirror), published to
+GitHub Pages from `docs/`. Read `README.md` first for the full picture; this file is the short operating manual.
+
+## What produces what
+- `nba_build.py` reads the raw parquet files in `raw/` (downloaded on demand, about 430 MB, cached) and writes `docs/index.html`
+  plus `docs/data/season-<year>.json` (20 archived seasons) and `docs/data/shots-<year>.json` (the previous four seasons' shot arrays).
+- `template.html` is the page: HTML, CSS and several inline scripts. The build fills `/*DATA*/`, `/*LEADERS*/`, `/*AWARDS*/` and
+  `/*MASTPHOTOS*/`. `awards_models.py` is the Python mirror of the page's award ladders; the two must agree.
+- `static/` holds the hand-maintained inputs: `awards.json`, `votes.json` (23 seasons of real award voting), `defmodel.json`,
+  `awardfit.json`, `gamemodel.json`, `roster.json`, `mast_photo_<TEAM>.webp`.
+- `.github/workflows/update.yml` builds and deploys four times a day.
+
+## The commands
+    pip install -r requirements.txt            # pandas, numpy, pyarrow, scipy; refits also need scikit-learn
+    python nba_build.py --raw raw --out docs/index.html --history 2003
+    python check_build.py docs/index.html       # data integrity, leftover markers, JS syntax, deferred shot files
+    python check_models.py docs/index.html      # page JavaScript vs awards_models.py on 50 ladders (needs node)
+    node smoke_test.js docs/index.html          # drives every tab in jsdom; npm install jsdom@24 @napi-rs/canvas once
+    node render_test.js docs/index.html         # draws the shot chart with a real canvas; fails on NaN path commands
+The first full build takes 5 to 10 minutes (download plus 24 cached seasons); later builds take about 2 minutes.
+
+## Rules that have bitten us
+1. `nba_build.py`, `template.html` and `check_build.py` change together. A template newer than the build leaves a marker behind and
+   the page goes blank; `check_build.py` now catches it, but do not commit one without the others.
+2. The games-played filter (`did_not_play == False & minutes > 0`) must NOT be applied inside `lineup_data`; 0:00 players appear in
+   substitution events. Coverage below 95% from 2020-21 on means the lineup rebuild regressed.
+3. Standings come from the box scores (final scores); the play-by-play is truncated for many early-season games.
+4. Model changes are tested by holding each season out, and `bootstrap.py` prints an ADOPT/SMALL/NOISE verdict; `--write` only adopts
+   ADOPT. Refit at most once a season: `refit_defmodel.py`, `refit_awards.py`, `fit_gamemodel.py`.
+5. Changing the cached season payloads (`ARCHIVE_VERSION`) or the lineup cache version changes the archived JSON files; GitHub Pages
+   regenerates them, but the claude.ai artifact copy needs its assets re-uploaded (`archive_urls.json` maps them). If you only deploy
+   to GitHub Pages, ignore `archive_urls.json`.
+6. The page's `ARC` is the three-point radius; name new globals in the shot-chart script carefully (the career-arc data is `CAREER`).
+
+## Style
+- Typographic apostrophes and quotes in text the reader sees (\u2019 in JS strings), straight quotes in code.
+- Big Shoulders Display for headlines and large numbers, Source Sans 3 for text; flat panels, 4 px radius, no gradients or shadows;
+  gold (`--gold`) only for the active tab, the favorite team's rows and first place. The palette follows the favorite team (`NBA_THEME`).
+- Every number shown should be reproducible from the data blocks; when a figure is quoted in prose, keep the prose dynamic or update it.
+
+## Working in a Claude Code cloud session (claude.ai/code)
+- `scripts/install_pkgs.sh` runs at session start and installs the Python and Node dependencies; `raw/` starts empty, so the first
+  build in a session downloads about 430 MB from the sportsdataverse GitHub releases and rebuilds the 24 cached seasons (5 to 10
+  minutes). Run long builds in the background and poll, or set `BASH_DEFAULT_TIMEOUT_MS` on the environment.
+- For page work (template.html only), build without `--history 2003`: it embeds the five recent seasons in about 2 minutes and
+  `check_build.py`, `smoke_test.js` and `render_test.js` all work on it. Use the full build when `nba_build.py` changes.
+- The VM has Chrome for Testing at `$CHROME_PATH`. For layout work, take screenshots of the built page with headless Chrome
+  (`google-chrome --headless=new --screenshot=... --window-size=1280,900 file:///.../docs/index.html`) and look at them with the
+  Read tool before declaring a visual change done; add `#today`, `#shots` etc. to the URL to open a tab.
+- `site.api.espn.com` is not on the environment's default allowlist, so a cloud build says the injury report could not be read.
+  That is expected; the GitHub Actions build fetches it. Do not try to work around it.
+- Push a branch and open a pull request; merging to `main` triggers the deploy workflow.
+
+## Before committing
+Run the build and all four checks. If a check fails, fix the cause rather than the check. Keep `README.md` current when behavior changes.

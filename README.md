@@ -360,6 +360,17 @@ its own: on 2 December 2026 the play-by-play file was published at 13:01 UTC, af
 apart from a run that never happened: if the source timestamp is old, the source is late; if it is fresh and the page is not, look at the
 Actions tab. A run with no new data rebuilds the same page, which costs a couple of minutes and nothing else.
 
+## Working on it locally (Claude Code or by hand)
+
+Clone the repository, drop in the package files, install the Python requirements (plus `scikit-learn` for the refit scripts) and
+`npm install jsdom@24 @napi-rs/canvas` for the JavaScript tests, then build and check:
+
+    python nba_build.py --raw raw --out docs/index.html --history 2003
+    python check_build.py docs/index.html && python check_models.py docs/index.html && node smoke_test.js docs/index.html
+
+`CLAUDE.md` in the repository root is the operating manual Claude Code reads automatically: what builds what, the commands, the
+rules that have bitten us, and the style. Commit `docs/` only if you deploy Pages from the branch; the workflow builds it on its own.
+
 ## Good to know
 
 - Shot locations are ESPN's, so zone totals will not match NBA.com exactly. Free throws, heaves beyond 40
