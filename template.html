@@ -61,6 +61,12 @@ h1{font:800 clamp(30px,4vw,44px)/.95 var(--head);margin:0 0 6px;letter-spacing:.
 .mast.has-photo .mast-court{display:none}
 .mast.has-photo .brand,.mast.has-photo .tabs{padding-right:230px}   /* room for the photo, so the tabs never sit under a face */
 @media (max-width:860px){.mast.has-photo .brand,.mast.has-photo .tabs{padding-right:0}.mast-photo{display:none}}
+/* the masthead photo as the pointer, for the teams in MAST_CURSOR (the script sets the class and both values): --mast-cur over the page and
+   --mast-cur-go, the photo a size up, over anything clickable. The script points every cursor:pointer rule below at the second; the
+   :where() rules carry no weight of their own, so they only replace the browser's defaults for controls and links */
+html.mast-cur{cursor:var(--mast-cur)}
+:where(.mast-cur) :where(button,select,label,input[type=checkbox],input[type=radio],input[type=range]){cursor:var(--mast-cur)}
+:where(.mast-cur) :where(:any-link){cursor:var(--mast-cur-go)}
 .brand{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;position:relative}
 .brand h1{font:800 clamp(36px,5vw,56px)/.9 var(--head);margin:0;color:var(--mast-ink);letter-spacing:.01em}
 .brand p{margin:0;color:var(--mast-muted);font-size:15px}
@@ -974,6 +980,49 @@ var MAST_PHOTOS = {};
 /*MASTPHOTOS*/
 (function(){ var src = MAST_PHOTOS && MAST_PHOTOS[window.NBA_FAV], img = document.getElementById('mast-photo'), mast = document.querySelector('.mast');
   if (src && img){ img.src = src; img.hidden = false; if (mast) mast.classList.add('has-photo'); } })();
+/* for the teams listed here the masthead photo is the pointer too. A browser uses a cursor image at its own size and refuses one over
+   128 px, so the photo is drawn down on a canvas: 64 px wide over the page, 80 px over anything clickable (what the hand would have said),
+   each with a 2x copy for dense screens. Chrome drops a cursor image that would cross the edge of the viewport, whatever its size, so
+   each list goes on to a 32 px copy, which fits closer to the edge, and ends in the ordinary arrow or hand. The hot spot is the top of
+   the head, so nothing is lost along the top edge, where the tabs are. Text fields keep the I-beam. */
+var MAST_CURSOR = {GS:1};
+(function(){
+  var fav = window.NBA_FAV, src = MAST_CURSOR[fav] && MAST_PHOTOS && MAST_PHOTOS[fav], root = document.documentElement;
+  if (!src || (window.matchMedia && !matchMedia('(any-pointer: fine)').matches)) return;   /* a touch screen has no pointer to dress */
+  var im = new Image();
+  im.onload = function(){ try {
+    function draw(w){   /* halved step by step, so that the photo is averaged down rather than sampled */
+      var from = im, fw = im.naturalWidth, fh = im.naturalHeight, h = Math.round(w*fh/fw), c, x;
+      do { fw = Math.max(w, fw >> 1); fh = Math.max(h, fh >> 1); c = document.createElement('canvas'); c.width = fw; c.height = fh;
+        x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(from, 0, 0, fw, fh); from = c; } while (fw > w);
+      return c;
+    }
+    function tip(c){   /* the middle of the first row with anything in it */
+      var d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, x, y, n, sx;
+      for (y = 0; y < c.height; y++){ for (x = n = sx = 0; x < c.width; x++) if (d[(y*c.width + x)*4 + 3] > 127){ n++; sx += x; } if (n) return Math.round(sx/n)+' '+y; }
+      return (c.width >> 1)+' 0';
+    }
+    var set = ['image-set', '-webkit-image-set'].filter(function(f){ return window.CSS && CSS.supports && CSS.supports('cursor', f+'(url(a.png) 1x, url(b.png) 2x) 0 0, auto'); })[0], made = {};
+    function shot(w){   /* handed over as a blob: a data URI is tens of thousands of characters, and var() copies it into the style of every clickable element (a restyle of the Player Stats tab went from 7 ms to 200) */
+      if (!made[w]){ var c = draw(w), b = atob(c.toDataURL().split(',')[1]), u = new Uint8Array(b.length), i; for (i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+        made[w] = {url:'url('+URL.createObjectURL(new Blob([u], {type:'image/png'}))+')', tip:tip(c)}; }
+      return made[w];
+    }
+    function cur(w){ var a = shot(w); return (set ? set+'('+a.url+' 1x, '+shot(2*w).url+' 2x)' : a.url)+' '+a.tip; }
+    var small = cur(32);
+    root.style.setProperty('--mast-cur', cur(64)+', '+small+', auto');
+    root.style.setProperty('--mast-cur-go', cur(80)+', '+small+', pointer');
+    Array.prototype.forEach.call(document.styleSheets, function(ss){
+      var rules; try { rules = ss.cssRules; } catch (e) { return; }   /* the font sheet belongs to another origin */
+      (function walk(list){ Array.prototype.forEach.call(list, function(r){
+        if (r.cssRules) walk(r.cssRules);
+        var c = r.style && r.style.cursor; if (c === 'pointer') r.style.cursor = 'var(--mast-cur-go)'; else if (c === 'default') r.style.cursor = 'var(--mast-cur)';
+      }); })(rules);
+    });
+    root.classList.add('mast-cur');
+  } catch (e) { root.classList.remove('mast-cur'); } };
+  im.src = src;
+})();
 /* ---------- the archive: older seasons kept in separate files and fetched when first picked ---------- */
 var ARCH = window.NBA_ARCHIVE = (function(){
   var man = D.archive || {}, loaded = {}, data = {}, promises = {}, hooks = [];
