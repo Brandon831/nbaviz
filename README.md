@@ -338,14 +338,26 @@ new rules need nothing special. The images are handed to CSS as `blob:` URLs, no
 into the style of every clickable element, made a restyle of the Player Stats tab take 200 ms instead of 7.
 
 **The night's top scorer on Today.** Under the date heading, a band names the highest scorer of the last day with games: his points,
-the game, his shooting line, and ESPN's headshot of him standing on the band's bottom edge. The page works it out itself from that
-day's box scores (`gbox`): most points, fewer minutes if two players match (the build's rule for a game's top scorer), and anyone
-else on the same points is named too; a game without a box score puts forward the top scorer on its schedule row. The band takes
-that team's masthead colors from `NBA_THEME`, whatever the favorite team is (all 30 pass: the number at 3.8:1 or better, the small
-text at 7.7:1). The photo is the one image the page does not carry: the reader's browser fetches
-`a.espncdn.com/i/headshots/nba/players/full/<player id>.png` (ESPN's half-size copy on ordinary screens, the 600 px original on dense
-ones, no referrer sent), and if it does not come (no headshot for that player, ESPN out of reach) the band closes up and stands
-without it. Nothing in the build changes, and a cloud session shows the photo only if its environment allows `a.espncdn.com`.
+the game as a score line with his team and its points first ("Toronto 117-111 Charlotte", "(OT)" after it when it applies), his
+shooting line, and ESPN's headshot of him standing on the band's bottom edge. The page works it out itself from that day's box
+scores (`gbox`): most points, fewer minutes if two players match (the build's rule for a game's top scorer), and anyone else on the
+same points is named too; a game without a box score puts forward the top scorer on its schedule row. The band takes that team's
+masthead colors from `NBA_THEME`, whatever the favorite team is (all 30 pass: the number at 3.8:1 or better, the small text at
+7.7:1). Behind everything sits the team's logo in one color, taller than the band so the band cuts its top and bottom off.
+
+**Player photos and the bands they stand on.** Three places show ESPN's headshot of a player: the top-scorer band on Today, the
+player's band at the top of the Shot Charts card (his name and line on his team's colors, the photo at the right, the team's logo
+behind; it replaces the plain heading), and the six leader cards at the top of Awards Watch (each photo on a small panel in the
+team's colors with the team's logo pale behind him, between the award's name and the player's). `UI.photo(pid, h, cls)` returns the markup; the browser fetches
+`a.espncdn.com/.../headshots/nba/players/full/<player id>.png` scaled by ESPN's server to the height shown (a double-size copy for
+dense screens, no referrer sent, loaded as it comes into view): about 11 KB for a card, 40 KB for a band. `UI.band(el, pid, team, h)`
+dresses a band already on the page and replaces the photo only when the player changes, so changing a filter does not reload it.
+If a photo does not come (no headshot for that player, the league-average player, ESPN out of reach) it is removed with its
+container's `has-photo` class and the layout closes up: the band keeps the name, the award card goes back to text.
+
+The one-color logo (`UI.watermark(team)`, class `wmark`) is ESPN's dark-background logo turned grey and screened onto the band, so
+its light parts show as a pale tint and its dark parts drop out. A flat silhouette was tried and rejected: every round logo
+(Celtics, Warriors, Nets...) becomes a plain disc.
 
 **Team logos.** Wherever a team is named, its logo stands beside the name: the score cards, standings, top-scorer band and award
 races on Today; the scoreboard's games, standings and game pages (heading, box scores, shot maps); the player line on Shot Charts;

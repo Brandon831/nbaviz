@@ -117,6 +117,19 @@ select:focus-visible,input:focus-visible,.seg input:focus-visible+span{outline:2
 .card{background:var(--surface);border:1px solid var(--rule);border-radius:4px}
 .courtcard{padding:16px 16px 14px}
 .who h2{font:800 clamp(34px,4.6vw,52px)/.95 var(--head);margin:0}
+/* the player's name on a band in his team's colors (UI.band dresses it): his photo stands on its bottom edge, the team's logo is behind.
+   The band runs to the card's edges, so its margins undo the card's padding */
+.phero{position:relative;overflow:hidden;display:flex;align-items:center;min-height:128px;margin:-16px -16px 24px;padding:18px 18px 16px;border-radius:3px 3px 0 0;background:var(--tb,var(--mast));color:var(--mast-ink)}
+.phero.has-photo{min-height:156px;padding-right:236px}
+.phero-t{position:relative;min-width:0}
+.who .phero p{margin:9px 0 0;color:var(--tm,var(--mast-muted))}
+.phero .pshot{position:absolute;right:10px;bottom:0;height:calc(100% - 8px);max-height:172px;width:auto;pointer-events:none}
+.phero .wmark{right:96px}
+@media (max-width:520px){
+  .phero{margin:-12px -8px 22px;padding:14px 12px 12px}
+  .phero.has-photo{min-height:120px;padding-right:150px}
+  .phero .pshot{right:2px;max-height:116px}.phero .wmark{right:20px}
+}
 .who p{margin:4px 0 12px;color:var(--muted)}
 .who p.asof{margin:-6px 0 8px;font-size:14px}
 .arc{margin:-4px 0 10px;max-width:460px}
@@ -385,6 +398,11 @@ canvas:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-ra
 .gl .gs{font:800 26px/1 var(--head);font-variant-numeric:tabular-nums}
 .gl .gs small{font:500 12px var(--body);color:var(--muted)}
 .gl .gg{font-size:12.5px;color:var(--muted)}
+/* the leader's photo on a panel in his team's colors, between the award's name and his own */
+.glph{display:none;position:relative;overflow:hidden;height:94px;margin:3px 0 6px;border-radius:3px;background:var(--tb,var(--mast))}
+.gl.has-photo .glph{display:block}
+.glph .pshot{position:absolute;left:50%;bottom:0;height:88px;width:auto;transform:translateX(-50%)}
+.glph .wmark{left:-14px;height:176%}   /* to the left of the player, so it shows beside him and the panel cuts it off on three sides */
 .gtag{align-self:flex-start;font:600 12px var(--body);border-radius:3px;padding:2px 8px;border:1px solid var(--rule)}
 .gtag.t-close{background:color-mix(in srgb,var(--hot) 18%,transparent);border-color:var(--hot)}
 .gtag.t-narrow{background:color-mix(in srgb,var(--gold) 20%,transparent);border-color:var(--gold)}
@@ -645,13 +663,14 @@ th[aria-sort=ascending]::after{content:" \25B2";font-size:.75em;color:var(--mute
 .tytop{position:relative;overflow:hidden;display:flex;align-items:center;gap:8px 24px;margin:0 0 10px;padding:16px 26px 16px 18px;border-radius:4px;background:var(--tb,var(--mast));color:var(--mast-ink)}
 .tytop.has-photo{min-height:172px;padding-left:252px}
 .tytop-ph{position:absolute;left:12px;bottom:0;height:calc(100% - 8px);max-height:164px;width:auto;pointer-events:none}
-.tytop-t{min-width:0}
+.tytop-t{position:relative;min-width:0}
+.tytop .wmark{left:56%}
 .tytop-k{font-size:13.5px;font-weight:600;color:var(--tm,var(--mast-muted))}
 .tytop h3{font:800 40px/1 var(--head);margin:4px 0 9px}
 .tytop p{margin:0;font-size:15px;line-height:1.45;color:var(--tm,var(--mast-muted))}
-.tytop p.tytop-g{color:var(--mast-ink)}
+.tytop p.tytop-g{color:var(--mast-ink)}.tytop-g b{font-weight:700;font-variant-numeric:tabular-nums}
 .tytop [data-pid]:focus-visible{outline-color:var(--mast-ink)}
-.tytop-n{flex:none;margin-left:auto;text-align:center}
+.tytop-n{position:relative;flex:none;margin-left:auto;text-align:center}
 .tytop-n b{display:block;font:800 112px/.8 var(--head);font-variant-numeric:tabular-nums;color:var(--ta,var(--gold))}
 .tytop-n span{display:block;margin-top:10px;font:700 18px/1 var(--head);color:var(--tm,var(--mast-muted))}
 @media (max-width:900px){   /* a narrower window: everything a size down */
@@ -666,6 +685,7 @@ th[aria-sort=ascending]::after{content:" \25B2";font-size:.75em;color:var(--mute
   .tytop.has-photo .tytop-n{align-items:center;justify-content:flex-end;min-height:108px;padding-left:150px}
   .tytop-n b{font-size:72px}.tytop-n span{margin:0}
   .tytop-ph{left:6px;height:104px;max-height:none}
+  .tytop .wmark{left:auto;right:-56px;height:128%}
 }
 .scstrip{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
 .sc{position:relative;background:var(--surface);border:1px solid var(--rule);border-radius:4px;padding:10px 12px 10px 10px;display:flex;flex-direction:column;gap:4px}
@@ -675,6 +695,8 @@ th[aria-sort=ascending]::after{content:" \25B2";font-size:.75em;color:var(--mute
 /* a team's logo (UI.logo in the script): sized by its width and height attributes; .in is a logo set in a line of text */
 .tlogo{object-fit:contain;vertical-align:middle;flex:none}
 .tlogo.in{margin-right:6px;vertical-align:-0.28em}
+/* a team's logo in one color in the back of a band (UI.watermark): taller than the band, which cuts its top and bottom off */
+.wmark{position:absolute;top:50%;height:156%;width:auto;aspect-ratio:1/1;transform:translateY(-50%);filter:grayscale(1) brightness(1.5);mix-blend-mode:screen;opacity:.2;pointer-events:none}
 #hub-h .tlogo{margin-right:12px;vertical-align:-0.2em}
 @media (max-width:480px){   /* a phone: the two tables that fitted the screen exactly before logos give up cell padding to take them */
   table .tlogo.in{width:17px;height:17px;margin-right:4px}
@@ -843,7 +865,7 @@ th[aria-sort=ascending]::after{content:" \25B2";font-size:.75em;color:var(--mute
 
   <section class="stage" id="stage">
     <div class="card courtcard">
-      <div class="who"><h2 id="pname">&nbsp;</h2><p id="pmeta">&nbsp;</p><div class="arc" id="arc"></div><p class="sharerow"><button type="button" class="chip" id="copylink">Copy link to this view</button></p><p class="asof" id="asof"></p><p class="xl" id="xl"></p><div class="badges" id="badges"></div><p class="bhint" id="bhint"></p><p class="btip" id="btip" aria-live="polite"></p></div>
+      <div class="who"><div class="phero" id="phero"><div class="phero-t"><h2 id="pname">&nbsp;</h2><p id="pmeta">&nbsp;</p></div></div><div class="arc" id="arc"></div><p class="sharerow"><button type="button" class="chip" id="copylink">Copy link to this view</button></p><p class="asof" id="asof"></p><p class="xl" id="xl"></p><div class="badges" id="badges"></div><p class="bhint" id="bhint"></p><p class="btip" id="btip" aria-live="polite"></p></div>
       <div class="charts" id="charts">
         <figure class="chartfig" id="figA">
           <figcaption id="capA" hidden></figcaption>
@@ -1042,7 +1064,7 @@ NBA_THEME.init(window.NBA_FAV, D.tcolors);
    ESPN out of reach) is replaced by what stood there before logos (opt.fb: 'bar' or 'dot' in the team's color, or nothing), and
    that team is not asked for again. Beside a name the logo is decoration, so its alt text is empty unless opt.alt names the team. */
 UI.logoBad = {};
-UI.logoSrc = function(team, big, dark){ var n = big ? 200 : 64; return 'https://a.espncdn.com/combiner/i?img=/i/teamlogos/nba/'+(dark ? '500-dark' : '500')+'/'+String(team).toLowerCase()+'.png&w='+n+'&h='+n; };
+UI.logoSrc = function(team, big, dark){ var n = big === true ? 200 : (big || 64); return 'https://a.espncdn.com/combiner/i?img=/i/teamlogos/nba/'+(dark ? '500-dark' : '500')+'/'+String(team).toLowerCase()+'.png&w='+n+'&h='+n; };
 UI.logoFallback = function(team, fb){ var c = (D.tcolors || {})[team]; return fb ? '<i class="'+(fb === 'dot' ? 'tdot' : 'scbar')+'" style="background:'+(c && /^[0-9a-f]{6}$/i.test(c[0]) ? '#'+c[0] : 'var(--muted)')+'"></i>' : ''; };
 UI.logo = function(team, px, opt){
   opt = opt || {}; px = px || 20;
@@ -1065,6 +1087,46 @@ document.addEventListener('error', function(e){   /* error events do not bubble,
     if (hold.firstChild) i.parentNode.replaceChild(hold.firstChild, i); else i.parentNode.removeChild(i);
   });
 }, true);
+/* the team's logo in one color for the back of a band (.wmark): ESPN's dark-background logo turned grey and screened onto the band, so
+   its light parts show as a pale tint and its dark parts drop out. A flat silhouette would turn every round logo into a disc. */
+UI.watermark = function(team, res){   /* res: the picture's size in pixels, 300 unless a small panel asks for less */
+  if (!/^[A-Z]{2,4}$/.test(team || '') || UI.logoBad[team]) return '';
+  return '<img class="tlogo wmark" src="'+UI.logoSrc(team, res || 300, true).replace(/&/g, '&amp;')+'" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-tm="'+team+'" data-on="dark">';
+};
+/* ---------- player photos, and the team-colored bands they stand on ----------
+   ESPN's headshot of a player (a 600 x 436 cutout on a clear background), addressed by the player id the data uses and fetched by the
+   reader's browser at the size it is shown: h is its height on the page, ESPN's server scales it, and dense screens get a double-size
+   copy. UI.photo returns the <img> as markup, or '' for a player known to have none. A photo that does not come is removed, and its
+   container's has-photo class with it, so each layout closes up; that player is not asked for again. */
+UI.photoBad = {};
+UI.photoSrc = function(pid, h, k){ var hh = Math.round(h * (k || 1)), ww = Math.round(hh * 600 / 436); return hh >= 436 ? 'https://a.espncdn.com/i/headshots/nba/players/full/'+pid+'.png' : 'https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/'+pid+'.png&w='+ww+'&h='+hh; };
+UI.photo = function(pid, h, cls){
+  if (!pid || pid === AVG_PID || UI.photoBad[pid]) return '';
+  var a = UI.photoSrc(pid, h, 1).replace(/&/g, '&amp;'), b = UI.photoSrc(pid, h, 2).replace(/&/g, '&amp;');
+  return '<img class="pshot'+(cls ? ' '+cls : '')+'" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-ph="'+pid+'" src="'+a+'" srcset="'+a+' 1x, '+b+' 2x">';
+};
+document.addEventListener('error', function(e){
+  var n = e.target; if (!n || n.tagName !== 'IMG' || !n.classList.contains('pshot')) return;
+  UI.photoBad[n.getAttribute('data-ph')] = 1;
+  var box = n.closest ? n.closest('.has-photo') : null; if (box) box.classList.remove('has-photo'); if (n.parentNode) n.parentNode.removeChild(n);
+}, true);
+/* a team's band colors as inline custom properties: its masthead recipe from NBA_THEME, whatever the favorite team is
+   (--tb the ground, --ta the accent, --tm the quiet text) */
+UI.tones = function(team){ var tk = NBA_THEME.tokens(NBA_THEME.palette(team, D.tcolors), false); return '--tb:'+tk['--mast']+';--ta:'+tk['--gold']+';--tm:'+tk['--mast-muted']; };
+/* dress a band that is already on the page for a player: the colors, the logo behind, the photo. Each is replaced only when the team
+   or the player changes, so re-rendering the text around them does not reload a picture. */
+UI.band = function(box, pid, team, h){
+  if (!box) return;
+  if (box.getAttribute('data-bandteam') !== String(team)){
+    box.setAttribute('data-bandteam', String(team)); box.style.cssText = team ? UI.tones(team) : '';
+    var w = box.querySelector('.wmark'); if (w) w.parentNode.removeChild(w); if (team) box.insertAdjacentHTML('afterbegin', UI.watermark(team));
+  }
+  if (box.getAttribute('data-bandpid') !== String(pid)){
+    box.setAttribute('data-bandpid', String(pid));
+    var old = box.querySelector('.pshot'); if (old) old.parentNode.removeChild(old);
+    var html = pid ? UI.photo(pid, h) : ''; box.classList.toggle('has-photo', !!html); if (html) box.insertAdjacentHTML('beforeend', html);
+  }
+};
 /* the same logos as data URIs, for the charts: a chart saved as an image cannot fetch anything, so its logos have to be inside it.
    UI.logoData['GS'] (or 'GS|d' for the dark set) is the URI, '' when it could not be fetched, undefined until asked for. */
 UI.logoData = {};
@@ -1861,7 +1923,8 @@ function renderHeader(){
   document.getElementById('pname').textContent = po ? po.name : 'Select a player';
   var ft = filterText(f);
   document.getElementById('pmeta').textContent = po ? (po.team+' \u00B7 '+span+' \u00B7 '+typeTxt+' \u00B7 '+fmtInt(tot[1])+' shots'+(ft.length ? ' \u00B7 '+ft.join(', ') : '')) : '';
-  if (po) document.getElementById('pmeta').insertAdjacentHTML('afterbegin', UI.logo(po.team, 22, {cls:'in'}));   /* the player's team logo before its code */
+  if (po) document.getElementById('pmeta').insertAdjacentHTML('afterbegin', UI.logo(po.team, 22, {cls:'in', dark:true}));   /* the player's team logo before its code */
+  UI.band(document.getElementById('phero'), po ? S.pid : null, po ? po.team : null, 170);   /* his team's colors, its logo behind, his photo */
   var cur = SEASONS[SEASON_KEYS[0]], inCur = S.season==='all' || S.season===SEASON_KEYS[0];
   var dt = new Date(cur.asof+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
   document.getElementById('asof').textContent = inCur ? (cur.label+' data through '+dt+' ('+cur.games+(cur.games===1?' game':' games')+(cur.games<100?', small sample':'')+')') : '';
@@ -2703,8 +2766,10 @@ function renderGlance(){
     var gap = b ? a.score - b.score : null, rel = b ? Math.abs(gap) / Math.max(Math.abs(a.score), 1e-9) : 1;
     var tag = rel < 0.03 ? ['close', 'Too close to call'] : rel < 0.10 ? ['narrow', 'Narrow lead'] : ['clear', 'Clear lead'];
     var shown = d.id === 'mip' ? sgn(a.score) : a.score.toFixed(1);
-    html += '<div class="gl" style="--tc:'+(tc || 'transparent')+'"><button type="button" class="glgo" data-go="'+d.id+'" title="Jump to this ladder">'+d.t+'</button>'+
-      '<span class="gn" data-pid="'+a.p.pid+'" role="link" tabindex="0">'+esc(a.p.name)+'</span><span class="gs">'+shown+' <small>'+NBA_UI.logo(a.p.team, 18, {cls:'in'})+esc(a.p.team)+'</small></span>'+
+    var ph = NBA_UI.photo(a.p.pid, 88);   /* the leader's photo on a panel in his team's colors, the team's logo pale behind him */
+    html += '<div class="gl'+(ph ? ' has-photo' : '')+'" style="--tc:'+(tc || 'transparent')+';'+NBA_UI.tones(a.p.team)+'"><button type="button" class="glgo" data-go="'+d.id+'" title="Jump to this ladder">'+d.t+'</button>'+
+      (ph ? '<span class="glph" data-pid="'+a.p.pid+'" title="Open this player\u2019s shot chart">'+NBA_UI.watermark(a.p.team, 200)+ph+'</span>' : '')+
+      '<span class="gn" data-pid=""'+a.p.pid+'" role="link" tabindex="0">'+esc(a.p.name)+'</span><span class="gs">'+shown+' <small>'+NBA_UI.logo(a.p.team, 18, {cls:'in'})+esc(a.p.team)+'</small></span>'+
       (b ? '<span class="gg">'+(gap >= 0.05 ? '+'+gap.toFixed(1) : 'level with')+' over '+esc(b.p.name)+'</span>' : '')+
       '<span class="gtag t-'+tag[0]+'" title="The lead as a share of the leader\u2019s score: under 3% is too close to call, under 10% is narrow">'+tag[1]+'</span></div>';
   });
@@ -4866,7 +4931,7 @@ function init(){
     '<section class="card aboutsec"><h2>What is here</h2><dl class="about"><dt>Shot Charts</dt><dd>Every tracked shot since 2002-03 by zone (seasons before 2022-23 load when picked), with filters, comparisons, a difference map, shot quality against expectation, career arcs and shot-profile twins.</dd><dt>League Leaders</dt><dd>Fourteen leaderboards, per game or season totals.</dd><dt>Awards Watch</dt><dd>Top-5 candidates for six awards, shown as predicted shares of the vote, and projected All-NBA, All-Defensive and All-Rookie teams, from stat models calibrated on the real voting since 2003-04, plus a day-by-day tracker of each race this season.</dd><dt>League Scoreboard</dt><dd>Every game day\u2019s scores with full box scores, score flow and shot maps, plus the standings.</dd><dt>Team Stats</dt><dd>Any two of 42 team statistics against each other, lineups and pairs, and defense shot charts.</dd><dt>Player Stats</dt><dd>Any two of about 40 player statistics against each other, including on/off ratings.</dd><dt>Projections</dt><dd>Projected wins and playoff odds, and how hard each team\u2019s schedule ahead is.</dd><dt>'+esc(window.NBA_ARENA_NAME || 'The Grindhouse')+'</dt><dd>Your favorite team\u2019s home, named after its arena: standing, next game, matchup preview, results, rotation, lineups and season trend.</dd></dl></section>'+
     '<section class="card aboutsec"><h2>How well the models reproduce history</h2><div id="ab-score"></div></section>'+
     (L.backtest && L.backtest.length ? '<section class="card aboutsec" id="ab-hist"><h2>The same models on every season since 2002-03</h2><p class="smn">The Rookie ladder, the All-NBA rule and the Clutch formula were set while looking at 2022-23 to 2025-26, so the seasons before that are a true out-of-sample test for them. The defensive ballot weights, the MVP and Sixth Man team-success weights and the Most Improved rules were fitted on the real voting and awards of all of these seasons, each held out in turn when tested. Each cell is where the real winner ranked (lower is better); the team columns are how many of the real selections the model\u2019s picks included.</p><div id="ab-hist-body"></div></section>' : '')+
-    '<section class="card aboutsec"><h2>Things to keep in mind</h2><ul class="about"><li>Everything comes from ESPN play-by-play and box scores, republished by sportsdataverse. Shot locations are ESPN\u2019s, so totals will not match NBA.com exactly.</li><li>The team logos, and the photo of the night\u2019s top scorer on Today, are ESPN\u2019s. They are the only pictures the page does not carry itself: your browser fetches them from ESPN\u2019s image server as they come into view. If they do not come, the page shows the team colors and the lettered chart marks it used before, and the scorer\u2019s band stands without the photo.</li><li>Shots farther than 40 feet, free throws, All-Star games and the NBA Cup final are left out of the shot totals.</li><li>The stand-ins for tracking data (catch-and-shoot style versus off the dribble) read ESPN\u2019s shot descriptions; they work best on threes. Screens, pick-and-roll and defender distance are not in this data at all.</li><li>On/off ratings and lineups are rebuilt from substitution records and used only for games where every player\u2019s rebuilt minutes agree with the box score (about 97% of games). They are noisy, especially early in a season.</li><li>Ratings are per 100 possessions with possessions estimated from the box score, so they will not match NBA.com to the decimal.</li><li>The projections ignore injuries, trades and tiebreaker rules, and the schedule data is missing the last two games per team.</li><li>Early in a season every list is a small sample and will keep reshuffling.</li>'+(window.NBA_ARCHIVE && window.NBA_ARCHIVE.keys().length ? '<li>Seasons before the last five are kept in separate files and load when you pick them (about 1 to 2 MB each) on the Shot Charts, Team Stats, Player Stats and defense-chart season menus. The Awards Watch, League Scoreboard, Projections and Grindhouse tabs cover the last five seasons only. Before 2017-18 ESPN\u2019s substitution records are too thin to rebuild lineups, so those seasons have no on/off or lineup figures; each season menu says so. Old franchises appear under today\u2019s codes (Seattle as OKC, New Jersey as BKN).</li>' : '')+'</ul></section>';
+    '<section class="card aboutsec"><h2>Things to keep in mind</h2><ul class="about"><li>Everything comes from ESPN play-by-play and box scores, republished by sportsdataverse. Shot locations are ESPN\u2019s, so totals will not match NBA.com exactly.</li><li>The team logos and the player photos (the night\u2019s top scorer on Today, the player on Shot Charts, the award leaders on Awards Watch) are ESPN\u2019s. They are the only pictures the page does not carry itself: your browser fetches them from ESPN\u2019s image server as they come into view. If they do not come, the page shows the team colors and the lettered chart marks it used before, and each band or card stands without its photo.</li><li>Shots farther than 40 feet, free throws, All-Star games and the NBA Cup final are left out of the shot totals.</li><li>The stand-ins for tracking data (catch-and-shoot style versus off the dribble) read ESPN\u2019s shot descriptions; they work best on threes. Screens, pick-and-roll and defender distance are not in this data at all.</li><li>On/off ratings and lineups are rebuilt from substitution records and used only for games where every player\u2019s rebuilt minutes agree with the box score (about 97% of games). They are noisy, especially early in a season.</li><li>Ratings are per 100 possessions with possessions estimated from the box score, so they will not match NBA.com to the decimal.</li><li>The projections ignore injuries, trades and tiebreaker rules, and the schedule data is missing the last two games per team.</li><li>Early in a season every list is a small sample and will keep reshuffling.</li>'+(window.NBA_ARCHIVE && window.NBA_ARCHIVE.keys().length ? '<li>Seasons before the last five are kept in separate files and load when you pick them (about 1 to 2 MB each) on the Shot Charts, Team Stats, Player Stats and defense-chart season menus. The Awards Watch, League Scoreboard, Projections and Grindhouse tabs cover the last five seasons only. Before 2017-18 ESPN\u2019s substitution records are too thin to rebuild lineups, so those seasons have no on/off or lineup figures; each season menu says so. Old franchises appear under today\u2019s codes (Seattle as OKC, New Jersey as BKN).</li>' : '')+'</ul></section>';
   el('ab-score').innerHTML = scorecard();
   if (L.backtest && L.backtest.length) el('ab-hist-body').innerHTML = histTable();
   LIB.toolbar(el('view-about').querySelectorAll('.aboutsec')[2], [{label:'Download scorecard (CSV)', run:function(){ return LIB.saveTableCsv(el('ab-score').querySelector('table'), 'model-scorecard.csv'); }}]);
@@ -5018,19 +5083,17 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     return all.length ? {top:all[0], tied:all.filter(function(x, i){ return i && x.pts === all[0].pts; })} : null;
   }
   /* his band: the name, the game, the line and the points, in his team's masthead colors whatever the favorite team is, with ESPN's
-     headshot (a 600 x 436 cutout, addressed by the same player id the data uses; the half-size copy for ordinary screens) */
+     headshot standing on its bottom edge and the team's logo, in one color and larger than the band, behind everything */
   function topHtml(games){
     var t = topScorer(games); if (!t) return '';
-    var p = t.top, r = p.r, ln = p.ln, away = p.team === r[2], mine = away ? r[5] : r[6], theirs = away ? r[6] : r[5];
-    var tk = window.NBA_THEME ? window.NBA_THEME.tokens(window.NBA_THEME.palette(p.team, L.tcolors), false) : {};
-    var vars = [['--tb', '--mast'], ['--ta', '--gold'], ['--tm', '--mast-muted']].filter(function(v){ return tk[v[1]]; }).map(function(v){ return v[0]+':'+tk[v[1]]; }).join(';');
-    var who = function(x){ return '<span data-pid="'+x.pid+'" role="link" tabindex="0" title="Open this player’s shot chart">'+esc(x.name || LIB.pname(x.pid))+'</span>'; };
-    var line = ln ? [ln[9]+'-'+ln[10]+' FG, '+ln[11]+'-'+ln[12]+' 3P, '+ln[13]+'-'+ln[14]+' FT', [ln[3]+' reb', ln[4]+' ast'].concat(ln[5] >= 2 ? [ln[5]+' stl'] : [], ln[6] >= 2 ? [ln[6]+' blk'] : []).join(', '), ln[1]+' min'].join(' · ') : '';
-    var full = 'https://a.espncdn.com/i/headshots/nba/players/full/'+p.pid+'.png', half = 'https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/'+p.pid+'.png&amp;w=350&amp;h=254';
-    return '<article class="tytop has-photo" aria-label="Top scorer"'+(vars ? ' style="'+vars+'"' : '')+'>'+
-      '<img class="tytop-ph" alt="" decoding="async" referrerpolicy="no-referrer" src="'+half+'" srcset="'+half+' 1x, '+full+' 2x">'+
+    var p = t.top, r = p.r, ln = p.ln, away = p.team === r[2], mine = away ? r[5] : r[6], theirs = away ? r[6] : r[5], UI = window.NBA_UI;
+    var who = function(x){ return '<span data-pid="'+x.pid+'" role="link" tabindex="0" title="Open this player\u2019s shot chart">'+esc(x.name || LIB.pname(x.pid))+'</span>'; };
+    var line = ln ? [ln[9]+'-'+ln[10]+' FG, '+ln[11]+'-'+ln[12]+' 3P, '+ln[13]+'-'+ln[14]+' FT', [ln[3]+' reb', ln[4]+' ast'].concat(ln[5] >= 2 ? [ln[5]+' stl'] : [], ln[6] >= 2 ? [ln[6]+' blk'] : []).join(', '), ln[1]+' min'].join(' \u00B7 ') : '';
+    var photo = UI.photo(p.pid, 164, 'tytop-ph');
+    /* the game as a score line, his team and its points first: Toronto 117-111 Charlotte */
+    return '<article class="tytop'+(photo ? ' has-photo' : '')+'" aria-label="Top scorer" style="'+UI.tones(p.team)+'">'+UI.watermark(p.team)+photo+
       '<div class="tytop-t"><span class="tytop-k">Top scorer</span><h3>'+who(p)+'</h3>'+
-      '<p class="tytop-g">'+LG(p.team, 20, {dark:true, cls:'in'})+esc(NAMES[p.team] || p.team)+(mine > theirs ? ' beat ' : ' lost to ')+LG(p.opp, 20, {dark:true, cls:'in'})+esc(NAMES[p.opp] || p.opp)+', '+Math.max(mine, theirs)+'-'+Math.min(mine, theirs)+(r[7] ? ' in overtime' : '')+'</p>'+
+      '<p class="tytop-g">'+LG(p.team, 20, {dark:true, cls:'in'})+esc(NAMES[p.team] || p.team)+' <b>'+mine+'-'+theirs+'</b> '+LG(p.opp, 20, {dark:true, cls:'in'})+esc(NAMES[p.opp] || p.opp)+(r[7] ? ' (OT)' : '')+'</p>'+
       (line ? '<p>'+line+'</p>' : '')+
       (t.tied.length ? '<p>Also '+p.pts+': '+t.tied.map(who).join(', ')+'</p>' : '')+
       '</div><div class="tytop-n"><b>'+p.pts+'</b><span>points</span></div></article>';
@@ -5049,8 +5112,6 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
         '<section class="card tyblock typad tyteam" style="--tc:'+tcol(FAV)+'"><div class="tyhd"><h2>'+LG(FAV, 30, {cls:'in'})+esc(NAMES[FAV] || FAV)+'</h2><a href="#hub">Team page</a></div>'+teamHtml()+'</section>'+
       '</div>'+
       '<section class="card tyblock typad"><div class="tyhd"><h2>Award races</h2><a href="#awards">Awards Watch</a></div><div class="tdraces">'+racesHtml()+'</div><p class="smn tynote">Predicted share of the vote if the season ended today.</p></section>';
-    var ph = el('view-today').querySelector('.tytop-ph');   /* no photo of this player, or ESPN out of reach: the band stands without one */
-    if (ph) ph.addEventListener('error', function(){ var band = ph.parentNode; if (band){ band.classList.remove('has-photo'); band.removeChild(ph); } });
   }
   el('view-today').addEventListener('click', function(e){
     var ob = e.target.closest ? e.target.closest('.scout') : null;
