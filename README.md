@@ -324,7 +324,19 @@ same thing whatever the team. Memphis comes out as the navy-and-gold design desc
 
 **A photo in the masthead for a team.** Drop a cutout (transparent background) into `static/` as `mast_photo_<TEAM>.webp` (or .png,
 .jpg) and the build inlines it; when that team is the favorite, the masthead shows the photo in place of the court drawing, anchored
-to the band's bottom edge on the right, with room reserved so the tabs never sit under it (hidden below 860 px). Golden State has one. Removed: gradients, shine, drop
+to the band's bottom edge on the right, with room reserved so the tabs never sit under it (hidden below 860 px). Golden State has one.
+
+**The same photo as the pointer.** For the teams listed in `MAST_CURSOR` in `template.html` (Golden State), the masthead photo is also
+the mouse pointer when that team is the favorite. A browser uses a cursor image at its own size and refuses one over 128 px, so the
+page draws the photo down on a canvas at load: 64 px wide over the page and 80 px over anything clickable (the size change says what
+the hand used to say), each with a 2x copy for dense screens. The hot spot is the top of the head; text fields keep the I-beam; a
+touch screen is left alone. Chrome drops a cursor image that would cross the edge of the viewport, whatever its size, so within about
+50 px of the left, right and bottom edges the pointer steps down to a 32 px copy and then to the ordinary arrow or hand (nothing is
+lost along the top, because the picture hangs below the hot spot). The script rewrites the page's `cursor:pointer` rules at load, so
+new rules need nothing special. The images are handed to CSS as `blob:` URLs, not data URIs: a data URI that long, copied by `var()`
+into the style of every clickable element, made a restyle of the Player Stats tab take 200 ms instead of 7.
+
+Removed: gradients, shine, drop
 shadows, hover lifts, uppercase tracked labels, pill radii. The shot-chart palette (cold blue, hot ember, teal for shot share) is read
 from the same CSS tokens, so the canvases follow the theme.
 
