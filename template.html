@@ -248,6 +248,7 @@ tbody tr.zero td{color:var(--muted)}
 .lrow{position:relative;display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 8px 6px 2px;border-top:1px solid var(--rule)}
 .lrow .bar{position:absolute;left:0;top:1px;bottom:0;background:var(--chip);border-radius:4px;opacity:.9}
 .lrow>*:not(.bar){position:relative}
+.lwho{display:flex;align-items:center;gap:9px;min-width:0}.lwho>span{min-width:0}
 .lrow.mem .bar{background:color-mix(in srgb,var(--gold) 26%,var(--chip))}
 .lrow .rk{font:600 15px var(--head);color:var(--muted);text-align:right}
 .lrow .nm{font-weight:600;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -488,6 +489,11 @@ canvas:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-ra
 .td.sel .tdring{stroke:var(--ink);stroke-width:1.4}
 .td:focus-visible .tdring{stroke:var(--focus);stroke-width:3.4}
 .td:focus-visible .tdc{stroke:var(--focus);stroke-width:3.4}
+/* a team drawn as its logo: the disc is only a hit area until the team is highlighted or pointed at */
+.td.lg .tdc{fill:transparent;stroke:none}
+.td.lg:hover .tdc,.td.lg:focus-visible .tdc{fill:var(--surface);stroke:var(--ink);stroke-width:1.6}
+.td.lg.sel .tdc{fill:var(--surface);stroke-width:3}
+.td.lg image{pointer-events:none}
 .tip strong{font-weight:700}
 .tsfocus{margin:8px 0 0;font-size:15px}
 .tsfocus .linkbtn{height:auto;padding:0}
@@ -666,6 +672,21 @@ th[aria-sort=ascending]::after{content:" \25B2";font-size:.75em;color:var(--mute
 .sc.mem{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
 .scrow{display:flex;align-items:center;gap:8px;color:var(--muted)}.scrow.won{color:var(--ink)}
 .scbar{display:inline-block;width:4px;height:18px;border-radius:2px;flex:none}
+/* a team's logo (UI.logo in the script): sized by its width and height attributes; .in is a logo set in a line of text */
+.tlogo{object-fit:contain;vertical-align:middle;flex:none}
+.tlogo.in{margin-right:6px;vertical-align:-0.28em}
+#hub-h .tlogo{margin-right:12px;vertical-align:-0.2em}
+@media (max-width:480px){   /* a phone: the two tables that fitted the screen exactly before logos give up cell padding to take them */
+  table .tlogo.in{width:17px;height:17px;margin-right:4px}
+  #standings th,#standings td,#hub-res th,#hub-res td{padding-left:2px;padding-right:2px}
+}
+@media (max-width:380px){#hub-res .tlogo{display:none}}   /* the narrowest phones: that table has no room left */
+/* the favorite team's line above the projected standings (it had no rules of its own and ran together) */
+.projhead{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 26px;margin:0 0 4px}
+.projhead .phteam{font:800 24px/1.1 var(--head)}.projhead .phteam .smn{font:400 14px var(--body);margin:0}
+.projhead .phodds{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px;font-size:14px;color:var(--muted)}
+.projhead .phodds b{font:800 20px/1 var(--head);color:var(--ink);margin-right:5px}
+.projhead>p{flex-basis:100%;margin:0}
 .scteam{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.scrow.won .scteam{font-weight:700}
 .scpts{font:800 22px/1 var(--head);font-variant-numeric:tabular-nums;min-width:34px;text-align:right}.scrow:not(.won) .scpts{color:var(--muted);font-weight:700}
 .sctag{position:absolute;top:8px;right:10px;font:600 11px var(--body);border:1px solid var(--rule);border-radius:3px;padding:1px 6px;color:var(--muted)}.sctag.cup{color:var(--aw-fg);background:var(--aw-g1);border-color:var(--aw-bd)}
@@ -1007,13 +1028,56 @@ window.NBA_THEME = (function(){
   }
   var root = document.documentElement, mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null, pal = null, lastKeys = [];
   function isDark(){ var th = root.getAttribute('data-theme'); return th === 'dark' || (th !== 'light' && mq && mq.matches); }
-  function apply(){ if (!pal) return; lastKeys.forEach(function(k){ root.style.removeProperty(k); }); var tk = tokens(pal, isDark()); lastKeys = Object.keys(tk); lastKeys.forEach(function(k){ root.style.setProperty(k, tk[k]); }); }
+  function apply(){ if (!pal) return; lastKeys.forEach(function(k){ root.style.removeProperty(k); }); var tk = tokens(pal, isDark()); lastKeys = Object.keys(tk); lastKeys.forEach(function(k){ root.style.setProperty(k, tk[k]); }); if (UI.logoTheme) UI.logoTheme(); }
   function init(team, colors){ pal = palette(team, colors); apply(); }
   new MutationObserver(apply).observe(root, {attributes:true, attributeFilter:['data-theme']});
   if (mq && mq.addEventListener) mq.addEventListener('change', apply); else if (mq && mq.addListener) mq.addListener(apply);
-  return {init:init, apply:apply, palette:palette, tokens:tokens};
+  return {init:init, apply:apply, palette:palette, tokens:tokens, isDark:isDark};
 })();
 NBA_THEME.init(window.NBA_FAV, D.tcolors);
+/* ---------- team logos ----------
+   ESPN's logo for a team, addressed by the team code the data already uses and fetched by the reader's browser from ESPN's image
+   server, like the top scorer's photo: 64 px for a logo beside a name, 200 px for a heading, and ESPN's set for dark backgrounds
+   in dark mode and on the dark bands (opt.dark). UI.logo returns the <img> as markup. A logo that does not come (an old team code,
+   ESPN out of reach) is replaced by what stood there before logos (opt.fb: 'bar' or 'dot' in the team's color, or nothing), and
+   that team is not asked for again. Beside a name the logo is decoration, so its alt text is empty unless opt.alt names the team. */
+UI.logoBad = {};
+UI.logoSrc = function(team, big, dark){ var n = big ? 200 : 64; return 'https://a.espncdn.com/combiner/i?img=/i/teamlogos/nba/'+(dark ? '500-dark' : '500')+'/'+String(team).toLowerCase()+'.png&w='+n+'&h='+n; };
+UI.logoFallback = function(team, fb){ var c = (D.tcolors || {})[team]; return fb ? '<i class="'+(fb === 'dot' ? 'tdot' : 'scbar')+'" style="background:'+(c && /^[0-9a-f]{6}$/i.test(c[0]) ? '#'+c[0] : 'var(--muted)')+'"></i>' : ''; };
+UI.logo = function(team, px, opt){
+  opt = opt || {}; px = px || 20;
+  if (!/^[A-Z]{2,4}$/.test(team || '') || UI.logoBad[team]) return UI.logoFallback(team, opt.fb);
+  return '<img class="tlogo'+(opt.cls ? ' '+opt.cls : '')+'" src="'+UI.logoSrc(team, px > 32, opt.dark || NBA_THEME.isDark()).replace(/&/g, '&amp;')+'" width="'+px+'" height="'+px+'" alt="'+(opt.alt ? String(opt.alt).replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '')+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-tm="'+team+'"'+(opt.dark ? ' data-on="dark"' : '')+(opt.fb ? ' data-fb="'+opt.fb+'"' : '')+'>';
+};
+UI.onTheme = [];   /* charts that draw logos themselves add a redraw here */
+UI.logoTheme = function(){   /* the page turned dark or light: the logos not on a fixed dark band change sets */
+  var dark = NBA_THEME.isDark();
+  Array.prototype.forEach.call(document.querySelectorAll('img.tlogo:not([data-on])'), function(n){ var s = UI.logoSrc(n.getAttribute('data-tm'), n.width > 32, dark); if (n.getAttribute('src') !== s) n.src = s; });
+  UI.onTheme.forEach(function(fn){ try { fn(); } catch (e) {} });
+};
+document.addEventListener('error', function(e){   /* error events do not bubble, so this listens on the way down */
+  var n = e.target; if (!n || n.tagName !== 'IMG' || !n.classList.contains('tlogo')) return;
+  var tm = n.getAttribute('data-tm'); UI.logoBad[tm] = 1;
+  /* this one, and every logo of that team that has not arrived either (most are waiting to scroll into view): one failure, not one each */
+  Array.prototype.forEach.call(document.querySelectorAll('img.tlogo[data-tm="'+tm+'"]'), function(i){
+    if ((i !== n && i.complete && i.naturalWidth > 0) || !i.parentNode) return;
+    var hold = document.createElement('span'); hold.innerHTML = UI.logoFallback(tm, i.getAttribute('data-fb'));
+    if (hold.firstChild) i.parentNode.replaceChild(hold.firstChild, i); else i.parentNode.removeChild(i);
+  });
+}, true);
+/* the same logos as data URIs, for the charts: a chart saved as an image cannot fetch anything, so its logos have to be inside it.
+   UI.logoData['GS'] (or 'GS|d' for the dark set) is the URI, '' when it could not be fetched, undefined until asked for. */
+UI.logoData = {};
+UI.logoFetch = function(teams, dark){
+  var jobs = teams.map(function(tm){
+    var k = tm+(dark ? '|d' : ''), had = UI.logoData[k]; if (had !== undefined) return had && had.then ? had : null;
+    var job; try { job = fetch(UI.logoSrc(tm, false, dark), {referrerPolicy:'no-referrer'}).then(function(r){ if (!r.ok) throw new Error('HTTP '+r.status); return r.blob(); }).then(function(b){
+      return new Promise(function(done){ var fr = new FileReader(); fr.onload = function(){ UI.logoData[k] = String(fr.result); done(); }; fr.onerror = function(){ UI.logoData[k] = ''; done(); }; fr.readAsDataURL(b); });
+    }).catch(function(){ UI.logoData[k] = ''; }); } catch (e) { UI.logoData[k] = ''; return null; }
+    return UI.logoData[k] = job;
+  });
+  return Promise.all(jobs);
+};
 /* a photo in place of the court for teams that have one in static/ (mast_photo_<TEAM>.webp), inlined by the build */
 var MAST_PHOTOS = {};
 /*MASTPHOTOS*/
@@ -1797,6 +1861,7 @@ function renderHeader(){
   document.getElementById('pname').textContent = po ? po.name : 'Select a player';
   var ft = filterText(f);
   document.getElementById('pmeta').textContent = po ? (po.team+' \u00B7 '+span+' \u00B7 '+typeTxt+' \u00B7 '+fmtInt(tot[1])+' shots'+(ft.length ? ' \u00B7 '+ft.join(', ') : '')) : '';
+  if (po) document.getElementById('pmeta').insertAdjacentHTML('afterbegin', UI.logo(po.team, 22, {cls:'in'}));   /* the player's team logo before its code */
   var cur = SEASONS[SEASON_KEYS[0]], inCur = S.season==='all' || S.season===SEASON_KEYS[0];
   var dt = new Date(cur.asof+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
   document.getElementById('asof').textContent = inCur ? (cur.label+' data through '+dt+' ('+cur.games+(cur.games===1?' game':' games')+(cur.games<100?', small sample':'')+')') : '';
@@ -2294,7 +2359,7 @@ function render(){
       var w = best>0 ? Math.max(4, 100*v/best) : 0;
       html += '<li class="lrow'+(p.team===window.NBA_FAV?' mem':'')+'"><span class="bar" style="width:'+w.toFixed(1)+'%"></span>'+
         '<span class="rk">'+(tied?'T-':'')+rank+'</span>'+
-        '<span><div class="nm" data-pid="'+p.pid+'" role="link" tabindex="0" title="Open this player\u2019s shot chart">'+esc(p.name)+'</div><div class="meta">'+esc(meta)+'</div></span>'+
+        '<span class="lwho">'+NBA_UI.logo(p.team, 26)+'<span><div class="nm" data-pid="'+p.pid+'" role="link" tabindex="0" title="Open this player\u2019s shot chart">'+esc(p.name)+'</div><div class="meta">'+esc(meta)+'</div></span></span>'+
         '<span class="v">'+val+'</span></li>';
     });
     if (!top.length) html += '<li class="lrow"><span></span><span class="meta">No qualified players yet.</span><span></span></li>';
@@ -2639,7 +2704,7 @@ function renderGlance(){
     var tag = rel < 0.03 ? ['close', 'Too close to call'] : rel < 0.10 ? ['narrow', 'Narrow lead'] : ['clear', 'Clear lead'];
     var shown = d.id === 'mip' ? sgn(a.score) : a.score.toFixed(1);
     html += '<div class="gl" style="--tc:'+(tc || 'transparent')+'"><button type="button" class="glgo" data-go="'+d.id+'" title="Jump to this ladder">'+d.t+'</button>'+
-      '<span class="gn" data-pid="'+a.p.pid+'" role="link" tabindex="0">'+esc(a.p.name)+'</span><span class="gs">'+shown+' <small>'+esc(a.p.team)+'</small></span>'+
+      '<span class="gn" data-pid="'+a.p.pid+'" role="link" tabindex="0">'+esc(a.p.name)+'</span><span class="gs">'+shown+' <small>'+NBA_UI.logo(a.p.team, 18, {cls:'in'})+esc(a.p.team)+'</small></span>'+
       (b ? '<span class="gg">'+(gap >= 0.05 ? '+'+gap.toFixed(1) : 'level with')+' over '+esc(b.p.name)+'</span>' : '')+
       '<span class="gtag t-'+tag[0]+'" title="The lead as a share of the leader\u2019s score: under 3% is too close to call, under 10% is narrow">'+tag[1]+'</span></div>';
   });
@@ -2686,7 +2751,7 @@ function stats(pairs){ return pairs.map(function(a){ return '<span class="st"><b
 function rowHtml(o){
   return '<li class="mrow'+(o.p.team===window.NBA_FAV?' mem':'')+'"><span class="bar" style="width:'+o.pct.toFixed(1)+'%"></span>'+
     '<span class="mrk r'+o.rk+'">'+o.rk+'</span>'+
-    '<span class="mwho"><div class="mname" data-pid="'+o.p.pid+'" role="link" tabindex="0" title="Open this player\u2019s shot chart">'+esc(o.p.name)+'</div><div class="mteam">'+esc(o.p.team)+(o.rec ? ' \u00B7 '+o.rec : '')+'</div>'+
+    '<span class="mwho"><div class="mname" data-pid="'+o.p.pid+'" role="link" tabindex="0" title="Open this player\u2019s shot chart">'+esc(o.p.name)+'</div><div class="mteam">'+NBA_UI.logo(o.p.team, 18, {cls:'in'})+esc(o.p.team)+(o.rec ? ' \u00B7 '+o.rec : '')+'</div>'+
       (o.hon && o.hon.length ? '<span class="mhon" title="Honors from the last finished season">'+esc(o.honLabel)+': '+esc(o.hon.join(' \u00B7 '))+'</span>' : '')+'</span>'+
     '<span class="mline">'+o.line+'<span class="mparts">'+esc(o.parts)+'</span></span>'+
     '<span class="mscore">'+o.score+'<small>'+o.cap+'</small></span></li>';
@@ -2774,7 +2839,7 @@ function renderMip(){
     function stat(v, last, lab){ var d = v - last; return '<span class="st"><b>'+v.toFixed(1)+'</b><span class="u">'+lab+'</span><span class="dl '+dcls(d)+'" title="Last season: '+last.toFixed(1)+'">'+sgn(d)+'</span></span> '; }
     html += '<li class="mrow'+(p.team===window.NBA_FAV?' mem':'')+'"><span class="bar" style="width:'+pct.toFixed(1)+'%"></span>'+
       '<span class="mrk r'+rk+'">'+rk+'</span>'+
-      '<span class="mwho"><div class="mname" data-pid="'+p.pid+'" role="link" tabindex="0" title="Open this player\u2019s shot chart">'+esc(p.name)+'</div><div class="mteam">'+esc(p.team)+(rec ? ' \u00B7 '+rec : '')+'</div></span>'+
+      '<span class="mwho"><div class="mname" data-pid="'+p.pid+'" role="link" tabindex="0" title="Open this player\u2019s shot chart">'+esc(p.name)+'</div><div class="mteam">'+NBA_UI.logo(p.team, 18, {cls:'in'})+esc(p.team)+(rec ? ' \u00B7 '+rec : '')+'</div></span>'+
       '<span class="mline">'+stat(c.pts, b.pts, 'PTS')+stat(c.reb, b.reb, 'REB')+stat(c.ast, b.ast, 'AST')+'<span class="mparts">'+esc(parts)+'</span></span>'+
       '<span class="mscore">'+(sh ? sharePct(sh[i])+'<small>of the vote</small>' : sgn(r.score)+'<small>'+(mipRaw ? 'change' : 'vs. expected')+'</small>')+'</span></li>';
   });
@@ -2788,7 +2853,7 @@ function teamSection(id, title, sub, groups, lineFn){
   groups.forEach(function(g, gi){
     html += '<div class="tcard"><h3><span class="mrk r'+(gi+1)+'">'+(gi+1)+'</span>'+g.label+'</h3><ol class="tl">';
     g.rows.forEach(function(r){
-      html += '<li class="trow'+(r.p.team===window.NBA_FAV?' mem':'')+'"><span class="tn" data-pid="'+r.p.pid+'" role="link" tabindex="0" title="Open this player\u2019s shot chart">'+esc(r.p.name)+'</span><span class="tt">'+esc(r.p.team)+'</span><span class="ts">'+lineFn(r)+'</span></li>';
+      html += '<li class="trow'+(r.p.team===window.NBA_FAV?' mem':'')+'"><span class="tn" data-pid="'+r.p.pid+'" role="link" tabindex="0" title="Open this player\u2019s shot chart">'+esc(r.p.name)+'</span><span class="tt">'+NBA_UI.logo(r.p.team, 16, {cls:'in'})+esc(r.p.team)+'</span><span class="ts">'+lineFn(r)+'</span></li>';
     });
     html += '</ol></div>';
   });
@@ -3026,7 +3091,7 @@ function gameHtml(r){
     ? '<span class="gm-t'+(awin?' win':'')+'">'+NAMES[away]+' <b>'+aw+'</b></span><span class="gm-t'+(hwin?' win':'')+'">'+NAMES[home]+' <b>'+hs+'</b></span>'
     : '<span class="gm-t">'+NAMES[away]+' at '+NAMES[home]+'</span>';
   var tags = (r[7] ? '<span class="gm-tag">OT</span>' : '')+(r[8] ? '<span class="gm-tag cup">NBA Cup final</span>' : '');
-  if (window.NBA_MODEL){ var b2b = function(t){ return window.NBA_MODEL.restDays(t, r[0]) === 0 ? ' <abbr class="b2b" title="Back-to-back: second game in two days">(B2B)</abbr>' : ''; }, an = '<span class="tm"><i class="tdot" style="background:'+tcol(away)+'"></i>'+NAMES[away]+b2b(away)+'</span>', hn = '<span class="tm"><i class="tdot" style="background:'+tcol(home)+'"></i>'+NAMES[home]+b2b(home)+'</span>';
+  if (window.NBA_MODEL){ var b2b = function(t){ return window.NBA_MODEL.restDays(t, r[0]) === 0 ? ' <abbr class="b2b" title="Back-to-back: second game in two days">(B2B)</abbr>' : ''; }, an = '<span class="tm">'+NBA_UI.logo(away, 20, {fb:'dot', cls:'in'})+NAMES[away]+b2b(away)+'</span>', hn = '<span class="tm">'+NBA_UI.logo(home, 20, {fb:'dot', cls:'in'})+NAMES[home]+b2b(home)+'</span>';
     score = done ? '<span class="gm-t'+(awin?' win':'')+'">'+an+'<b>'+aw+'</b></span><span class="gm-t'+(hwin?' win':'')+'">'+hn+'<b>'+hs+'</b></span>' : '<span class="gm-t up">'+an+' at '+hn+'</span>'; }
   var click = done && r[13] && window.NBA_GAMES && window.NBA_GAMES.has(r[13]);
   var right = done ? topPlayerHtml(r) : '<span class="gm-time">'+esc(r[1])+'</span>';
@@ -3094,7 +3159,7 @@ function renderStandings(){
     }).sort(function(a,b){ return (b.pct - a.pct) || (b.w - a.w) || (b.net - a.net); });
     body += '<div class="stcol"><h3>'+conf+'ern Conference</h3><div class="scroll"><table class="stbl"><thead><tr><th scope="col">#</th><th scope="col" class="l">Team</th><th scope="col">W-L</th><th scope="col">PCT</th><th scope="col" title="Record at home">Home</th><th scope="col" title="Record on the road">Away</th><th scope="col" class="mob-hide">Off</th><th scope="col" class="mob-hide">Def</th><th scope="col">Net</th></tr></thead><tbody>';
     rows.forEach(function(r, i){
-      body += '<tr data-team="'+r.t+'"'+(r.t === window.NBA_FAV ? ' class="mem"' : '')+'><td>'+(i+1)+'</td><td class="l"><span class="tmn" role="link" tabindex="0" data-team="'+r.t+'" title="See where opponents shoot against this team">'+NAMES[r.t]+'</span>'+(r.lead ? ' <span class="dlead" title="Leads the '+r.div+' Division">'+(r.cl ? '\u2605' : '\u25CF')+'</span>' : '')+'</td><td>'+r.w+'-'+r.l+'</td><td>'+(r.pct >= 0 ? r.pct.toFixed(3).replace(/^0/, '') : '\u2013')+'</td><td>'+r.sp.hw+'-'+r.sp.hl+'</td><td>'+r.sp.aw+'-'+r.sp.al+'</td><td class="mob-hide">'+(r.o != null ? r.o.toFixed(1) : '\u2013')+'</td><td class="mob-hide">'+(r.d != null ? r.d.toFixed(1) : '\u2013')+'</td><td>'+(r.o != null ? (r.net >= 0 ? '+' : '\u2212')+Math.abs(r.net).toFixed(1) : '\u2013')+'</td></tr>';
+      body += '<tr data-team="'+r.t+'"'+(r.t === window.NBA_FAV ? ' class="mem"' : '')+'><td>'+(i+1)+'</td><td class="l">'+NBA_UI.logo(r.t, 20, {cls:'in'})+'<span class="tmn" role="link" tabindex="0" data-team="'+r.t+'" title="See where opponents shoot against this team">'+NAMES[r.t]+'</span>'+(r.lead ? ' <span class="dlead" title="Leads the '+r.div+' Division">'+(r.cl ? '\u2605' : '\u25CF')+'</span>' : '')+'</td><td>'+r.w+'-'+r.l+'</td><td>'+(r.pct >= 0 ? r.pct.toFixed(3).replace(/^0/, '') : '\u2013')+'</td><td>'+r.sp.hw+'-'+r.sp.hl+'</td><td>'+r.sp.aw+'-'+r.sp.al+'</td><td class="mob-hide">'+(r.o != null ? r.o.toFixed(1) : '\u2013')+'</td><td class="mob-hide">'+(r.d != null ? r.d.toFixed(1) : '\u2013')+'</td><td>'+(r.o != null ? (r.net >= 0 ? '+' : '\u2212')+Math.abs(r.net).toFixed(1) : '\u2013')+'</td></tr>';
     });
     body += '</tbody></table></div></div>';
   });
@@ -3420,6 +3485,7 @@ function teamLook(team){
 /* ---------- the chart ---------- */
 var VIEWBOX = {W:760, H:560, ml:62, mr:24, mt:22, mb:58};
 var plotted = [];
+window.NBA_UI.onTheme.push(function(){ if (plotted.length) drawChart(); });   /* the logos in the chart follow the page into dark mode */
 function drawChart(){
   var sx = SBY[S.x], sy = SBY[S.y], svg = el('ts-svg'), V = VIEWBOX;
   V.W = Math.max(300, el('ts-wrap').clientWidth || 760); V.H = Math.round(Math.max(380, Math.min(640, V.W * 0.72)));
@@ -3461,8 +3527,21 @@ function drawChart(){
   plotted = teams.map(function(t){ return {t:t, x:X(DATA[t][S.x]), y:Y(DATA[t][S.y])}; });
   var order = plotted.slice().sort(function(a,b){ return (isMarked(a.t) ? 1 : 0) - (isMarked(b.t) ? 1 : 0) || (a.t === S.focus) - (b.t === S.focus) || a.y - b.y; });
   var tabbed = plotted.slice().sort(function(a,b){ return a.x - b.x; })[0].t;
+  /* each team is drawn as its logo: fetched once as a data URI, so that the saved image carries it too (ESPN's dark set when the page
+     is dark). The chart is drawn at once with the lettered dots and again when the logos are in; a team whose logo never comes keeps its
+     dot. A highlighted team's logo is larger and sits on a disc ringed in the team's color. */
+  var LU = window.NBA_UI, dark = !!(window.NBA_THEME && window.NBA_THEME.isDark()), lkey = function(tm){ return tm+(dark ? '|d' : ''); };
+  if (teams.some(function(tm){ return LU.logoData[lkey(tm)] === undefined; })) LU.logoFetch(teams, dark).then(function(){ if (el('ts-svg')) drawChart(); });
   order.forEach(function(p){
     var f = isMarked(p.t), r = f ? rad + 3 : rad, look = f ? teamLook(p.t) : null, dim = S.fade && S.marks.length && !f;
+    var src = LU.logoData[lkey(p.t)], sz = narrow ? (f ? 30 : 24) : (f ? 38 : 30);
+    if (typeof src === 'string' && src){
+      out += '<g class="td lg'+(f ? ' sel' : '')+(dim ? ' dim' : '')+'" data-team="'+p.t+'" tabindex="'+(p.t === tabbed ? 0 : -1)+'" role="button" aria-label="'+esc(NAMES[p.t])+': '+esc(sx.l)+' '+fmt(sx, DATA[p.t][S.x])+', '+esc(sy.l)+' '+fmt(sy, DATA[p.t][S.y])+'">'+
+        '<circle class="tdring" cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="'+(sz / 2 + 8)+'"/>'+
+        '<circle class="tdc" cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="'+(sz / 2 + 4)+'"'+(look ? ' style="stroke:'+look.fill+'"' : '')+'/>'+
+        '<image href="'+src+'" x="'+(p.x - sz / 2).toFixed(1)+'" y="'+(p.y - sz / 2).toFixed(1)+'" width="'+sz+'" height="'+sz+'"/></g>';
+      return;
+    }
     out += '<g class="td'+(f ? ' sel' : '')+(dim ? ' dim' : '')+'" data-team="'+p.t+'" tabindex="'+(p.t === tabbed ? 0 : -1)+'" role="button" aria-label="'+esc(NAMES[p.t])+': '+esc(sx.l)+' '+fmt(sx, DATA[p.t][S.x])+', '+esc(sy.l)+' '+fmt(sy, DATA[p.t][S.y])+'">'+
       '<circle class="tdring" cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="'+(r + 4)+'"/>'+
       '<circle class="tdc" cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="'+r+'"'+(look ? ' style="fill:'+look.fill+';stroke:'+look.stroke+';stroke-width:3"' : '')+'/>'+
@@ -3499,7 +3578,7 @@ function renderTable(){
   }).join('')+'</tr>';
   var rows = sortedTeams().map(function(t){
     var d = DATA[t];
-    return '<tr data-team="'+t+'" class="'+(t === window.NBA_FAV ? 'mem ' : '')+(isMarked(t) ? 'sel' : (S.fade && S.marks.length ? 'dim' : ''))+'"><td class="l"><span class="tmn" role="link" tabindex="0" data-team="'+t+'">'+esc(NAMES[t])+'</span></td><td>'+d.W+'-'+d.L+'</td><td>'+d.G+'</td>'+
+    return '<tr data-team="'+t+'" class="'+(t === window.NBA_FAV ? 'mem ' : '')+(isMarked(t) ? 'sel' : (S.fade && S.marks.length ? 'dim' : ''))+'"><td class="l">'+NBA_UI.logo(t, 20, {cls:'in'})+'<span class="tmn" role="link" tabindex="0" data-team="'+t+'">'+esc(NAMES[t])+'</span></td><td>'+d.W+'-'+d.L+'</td><td>'+d.G+'</td>'+
       cols.slice(3).map(function(c){ return '<td'+(c[0] === S.x || c[0] === S.y ? ' class="hl"' : '')+'>'+fmt(SBY[c[0]], d[c[0]])+'</td>'; }).join('')+'</tr>';
   }).join('');
   el('ts-table').querySelector('tbody').innerHTML = rows;
@@ -3969,7 +4048,7 @@ function renderTable(){
   el('pl-table').querySelector('thead').innerHTML = '<tr>'+cols.map(function(c){ var on = key === c[0]; return '<th scope="col"'+(on ? ' aria-sort="'+(dir === 1 ? 'ascending' : 'descending')+'"' : '')+'><button type="button" class="sortbtn" data-k="'+c[0]+'">'+esc(c[1])+(on ? (dir === 1 ? ' \u25B2' : ' \u25BC') : '')+'</button></th>'; }).join('')+'</tr>';
   var rows = sortedRows(), shown = S.all ? rows : rows.slice(0, 60);
   el('pl-table').querySelector('tbody').innerHTML = shown.map(function(d){
-    return '<tr data-row="'+d.pid+'" class="'+(d.team === window.NBA_FAV ? 'mem ' : '')+(isHl(d.pid) ? 'sel' : (S.fade && S.hls.length ? 'dim' : ''))+'"><td class="l"><span data-pid="'+d.pid+'" role="link" tabindex="0" title="Open this player\u2019s shot chart">'+esc(d.name)+'</span> <button type="button" class="plcardbtn" data-card="'+d.pid+'" title="Open this player\u2019s card">card</button></td><td class="l">'+esc(d.team)+'</td><td>'+d.gp+'</td><td>'+fmt({}, d.mpg)+'</td>'+
+    return '<tr data-row="'+d.pid+'" class="'+(d.team === window.NBA_FAV ? 'mem ' : '')+(isHl(d.pid) ? 'sel' : (S.fade && S.hls.length ? 'dim' : ''))+'"><td class="l"><span data-pid="'+d.pid+'" role="link" tabindex="0" title="Open this player\u2019s shot chart">'+esc(d.name)+'</span> <button type="button" class="plcardbtn" data-card="'+d.pid+'" title="Open this player\u2019s card">card</button></td><td class="l">'+NBA_UI.logo(d.team, 18, {cls:'in'})+esc(d.team)+'</td><td>'+d.gp+'</td><td>'+fmt({}, d.mpg)+'</td>'+
       cols.slice(4).map(function(c){ var se = c[0] === 'orapm' ? d.se_o : c[0] === 'drapm' ? d.se_d : null; return '<td'+(c[0] === S.x || c[0] === S.y ? ' class="hl"' : '')+(se ? ' title="\u00B1'+se.toFixed(1)+' standard error over '+d.rposs.toLocaleString('en-US')+' possessions"' : '')+'>'+fmt(SBY[c[0]], d[c[0]])+(se && d[c[0]] !== null ? '<small class="pm">\u00B1'+se.toFixed(1)+'</small>' : '')+'</td>'; }).join('')+'</tr>';
   }).join('');
   var more = el('pl-more'); more.hidden = rows.length <= 60; more.textContent = S.all ? 'Show only the top 60' : 'Show all '+rows.length+' players';
@@ -3994,7 +4073,7 @@ function showCard(pid){
       return out + (diet.length <= 14 || i % 2 === 0 ? '<text x="'+(x + bw/2).toFixed(1)+'" y="82" text-anchor="middle">'+String(r[0]).slice(2)+'</text>' : ''); }).join('')+'</svg><p class="smn">Shot diet by season (share of attempts): <i class="dk d0"></i>rim <i class="dk d1"></i>paint <i class="dk d2"></i>mid-range <i class="dk d3"></i>above-the-break three <i class="dk d4"></i>corner three.</p>';
   }
   var best = APP && APP.bestOf ? APP.bestOf(pid) : null;
-  card.innerHTML = '<div class="plhead"><h2>'+esc(d.name)+' <span class="smn">'+esc(d.team)+', '+LIB.seasonLabel(S.season)+'</span></h2><div class="plactions"><button type="button" class="chip" id="plc-shots">Shot chart</button>'+(best ? '<button type="button" class="chip" id="plc-best">Best season ('+LIB.seasonLabel(best.key)+')</button>' : '')+'<button type="button" class="chip" id="plc-close">Close</button></div></div>'+
+  card.innerHTML = '<div class="plhead"><h2>'+esc(d.name)+' <span class="smn">'+NBA_UI.logo(d.team, 20, {cls:'in'})+esc(d.team)+', '+LIB.seasonLabel(S.season)+'</span></h2><div class="plactions"><button type="button" class="chip" id="plc-shots">Shot chart</button>'+(best ? '<button type="button" class="chip" id="plc-best">Best season ('+LIB.seasonLabel(best.key)+')</button>' : '')+'<button type="button" class="chip" id="plc-close">Close</button></div></div>'+
     '<div class="plline">'+line+'<span class="plstat"><b>'+d.gp+'</b>games</span></div>'+imp+
     '<div class="plgrid"><div><h3>Career arc</h3>'+(APP ? APP.arcSvg(pid) || '<p class="smn">Fewer than two seasons on file.</p>' : '')+'</div><div><h3>Honors</h3>'+(honors.length ? '<ul class="plhon">'+honors.map(function(h){ return '<li>'+esc(h)+'</li>'; }).join('')+'</ul>' : '<p class="smn">None on file.</p>')+(APP ? '<div class="plbadges">'+APP.badgesFor(pid)+'</div>' : '')+'</div><div><h3>Vote history</h3>'+votes+'</div><div><h3>Shot diet</h3>'+(dietHtml || '<p class="smn">Not enough shots on file.</p>')+'</div></div>';
   card.hidden = false; if (card.scrollIntoView) card.scrollIntoView({behavior:'smooth', block:'start'});
@@ -4278,13 +4357,13 @@ function renderProj(){
   var sim = S.sim, html = '', fav = window.NBA_FAV, fx = sim.teams[fav];
   if (fx){
     var trend = '', g = allGames(CUR), last = g.dates[g.dates.length - 1]; if (last){ var d = new Date(last + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 7); var D = -1, cut = d.toISOString().slice(0, 10); g.dates.forEach(function(x, i){ if (x <= cut) D = i; }); if (D >= 0){ var dr = fx.rating - ratings(CUR, D).r[fav]; trend = (dr >= 0 ? '\u25B2 +' : '\u25BC \u2212')+Math.abs(dr).toFixed(1)+' rating this week'; } }
-    html += '<div class="projhead"><div class="phteam">'+esc(NAMES[fav])+' <span class="smn">'+fx.w+'-'+fx.l+'</span></div><div class="phodds"><span><b>'+Math.round(100*fx.top6)+'%</b>top six</span><span><b>'+Math.round(100*fx.playin)+'%</b>play-in</span><span><b>'+Math.round(100*fx.out)+'%</b>out</span><span><b>'+fx.exp.toFixed(0)+'</b>projected wins <span class="smn">'+fx.p10+'\u2013'+fx.p90+'</span></span><span><b>'+Math.round(100*fx.first)+'%</b>first seed</span></div>'+(trend ? '<p class="smn">'+esc(trend)+' (strength now against seven days ago).</p>' : '')+'</div>';
+    html += '<div class="projhead"><div class="phteam">'+NBA_UI.logo(fav, 28, {cls:'in'})+esc(NAMES[fav])+' <span class="smn">'+fx.w+'-'+fx.l+'</span></div><div class="phodds"><span><b>'+Math.round(100*fx.top6)+'%</b>top six</span><span><b>'+Math.round(100*fx.playin)+'%</b>play-in</span><span><b>'+Math.round(100*fx.out)+'%</b>out</span><span><b>'+fx.exp.toFixed(0)+'</b>projected wins <span class="smn">'+fx.p10+'\u2013'+fx.p90+'</span></span><span><b>'+Math.round(100*fx.first)+'%</b>first seed</span></div>'+(trend ? '<p class="smn">'+esc(trend)+' (strength now against seven days ago).</p>' : '')+'</div>';
   }
   ['East', 'West'].forEach(function(c){
     var rows = Object.keys(sim.teams).map(function(t){ return sim.teams[t]; }).filter(function(x){ return x.conf === c; }).sort(function(a, b){ return b.exp - a.exp; });
     html += '<div class="stcol"><h3>'+c+'ern Conference</h3><div class="scroll"><table class="stbl projtbl" data-conf="'+c+'"><thead><tr><th>#</th><th class="l">Team</th><th>W-L</th><th>Proj. wins</th><th>10-90%</th><th class="l">Top 6</th><th class="l">Play-in</th><th class="l">Out</th></tr></thead><tbody>';
     rows.forEach(function(x, i){
-      html += '<tr'+(x.team === window.NBA_FAV ? ' class="mem"' : '')+'><td>'+(i+1)+'</td><td class="l"><span class="tmn" role="link" tabindex="0" data-team="'+x.team+'">'+esc(NAMES[x.team])+'</span></td><td>'+x.w+'-'+x.l+'</td><td><b>'+x.exp.toFixed(1)+'</b></td><td>'+x.p10+'-'+x.p90+'</td><td class="l">'+bar(x.top6, 'g')+'</td><td class="l">'+bar(x.playin, 'y')+'</td><td class="l">'+bar(x.out, 'r')+'</td></tr>';
+      html += '<tr'+(x.team === window.NBA_FAV ? ' class="mem"' : '')+'><td>'+(i+1)+'</td><td class="l">'+NBA_UI.logo(x.team, 20, {cls:'in'})+'<span class="tmn" role="link" tabindex="0" data-team="'+x.team+'">'+esc(NAMES[x.team])+'</span></td><td>'+x.w+'-'+x.l+'</td><td><b>'+x.exp.toFixed(1)+'</b></td><td>'+x.p10+'-'+x.p90+'</td><td class="l">'+bar(x.top6, 'g')+'</td><td class="l">'+bar(x.playin, 'y')+'</td><td class="l">'+bar(x.out, 'r')+'</td></tr>';
     });
     html += '</tbody></table></div></div>';
   });
@@ -4310,7 +4389,7 @@ function injuryHtml(){
   var n = 0, rows = teams.map(function(tm){
     var a = availAdj(tm, tomorrow); if (!a.items.length) return '';
     n += a.items.length;
-    return '<tr'+(tm === window.NBA_FAV ? ' class="mem"' : '')+'><td class="l"><span class="tmn" role="link" tabindex="0" data-team="'+tm+'">'+esc(NAMES[tm] || tm)+'</span></td><td class="l">'+a.items.map(function(it){ return '<span data-pid="'+it.pid+'" role="link" tabindex="0">'+esc(it.name)+'</span> <span class="smn">('+esc(it.status)+(it.ret ? ', back '+LIB.fmtDay(it.ret) : '')+', '+(it.cost).toFixed(1)+')</span>'; }).join('<br>')+'</td><td><b>'+a.adj.toFixed(1)+'</b></td></tr>';
+    return '<tr'+(tm === window.NBA_FAV ? ' class="mem"' : '')+'><td class="l">'+NBA_UI.logo(tm, 20, {cls:'in'})+'<span class="tmn" role="link" tabindex="0" data-team="'+tm+'">'+esc(NAMES[tm] || tm)+'</span></td><td class="l">'+a.items.map(function(it){ return '<span data-pid="'+it.pid+'" role="link" tabindex="0">'+esc(it.name)+'</span> <span class="smn">('+esc(it.status)+(it.ret ? ', back '+LIB.fmtDay(it.ret) : '')+', '+(it.cost).toFixed(1)+')</span>'; }).join('<br>')+'</td><td><b>'+a.adj.toFixed(1)+'</b></td></tr>';
   }).join('');
   return '<p class="smn">'+n+' players listed'+(L.injuryNote ? ' ('+esc(L.injuryNote)+')' : '')+'. Each name shows its status and the points of margin it costs the team for a game tomorrow; the last column is the team\u2019s total. Listings fade over the following days unless a return date is given, and a player who has missed most of the season counts for little, because his absence is already in the team\u2019s rating.</p>'+
     '<div class="scroll"><table class="stbl"><thead><tr><th class="l">Team</th><th class="l">Players (status, cost)</th><th>Margin tomorrow</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
@@ -4322,7 +4401,7 @@ function renderSched(){
   });
   var cols = [['team','Team','l'],['g','Games left',''],['home','Home',''],['away','Road',''],['b2b','Back-to-backs left',''],['next7','Next 7 days',''],['avg','Avg. opponent rating',''],['rank','Schedule rank (1 = hardest)','']];
   var head = '<tr>'+cols.map(function(c){ var on = S.sort === c[0]; return '<th class="'+c[2]+'"'+(on ? ' aria-sort="'+(S.dir === 1 ? 'ascending' : 'descending')+'"' : '')+'><button type="button" class="sortbtn" data-k="'+c[0]+'">'+esc(c[1])+(on ? (S.dir === 1 ? ' \u25B2' : ' \u25BC') : '')+'</button></th>'; }).join('')+'</tr>';
-  var body = rows.map(function(r){ return '<tr'+(r.team === window.NBA_FAV ? ' class="mem"' : '')+'><td class="l"><span class="tmn" role="link" tabindex="0" data-team="'+r.team+'">'+esc(NAMES[r.team])+'</span></td><td>'+r.g+'</td><td>'+r.home+'</td><td>'+r.away+'</td><td>'+r.b2b+'</td><td>'+r.next7+'</td><td>'+LIB.sgn(r.avg, 2)+'</td><td>'+r.rank+'</td></tr>'; }).join('');
+  var body = rows.map(function(r){ return '<tr'+(r.team === window.NBA_FAV ? ' class="mem"' : '')+'><td class="l">'+NBA_UI.logo(r.team, 20, {cls:'in'})+'<span class="tmn" role="link" tabindex="0" data-team="'+r.team+'">'+esc(NAMES[r.team])+'</span></td><td>'+r.g+'</td><td>'+r.home+'</td><td>'+r.away+'</td><td>'+r.b2b+'</td><td>'+r.next7+'</td><td>'+LIB.sgn(r.avg, 2)+'</td><td>'+r.rank+'</td></tr>'; }).join('');
   el('ol-sched').querySelector('thead').innerHTML = head; el('ol-sched').querySelector('tbody').innerHTML = body;
 }
 function renderBacktest(){
@@ -4446,7 +4525,7 @@ function matchup(k, off, def){
 }
 function matchupHtml(k, off, def){
   var m = matchup(k, off, def); if (!m || !m.shots) return '<p class="smn">No shot data for '+esc(NAMES[off])+' yet.</p>';
-  var h = '<div class="mu"><h3><span class="dotc" style="background:'+tcol(off)+'"></span>'+esc(NAMES[off])+' offense vs. '+esc(NAMES[def])+' defense</h3>'+
+  var h = '<div class="mu"><h3>'+(NBA_UI.logo(off, 22, {cls:'in'}) || '<span class="dotc" style="background:'+tcol(off)+'"></span>')+esc(NAMES[off])+' offense vs. '+NBA_UI.logo(def, 22, {cls:'in'})+esc(NAMES[def])+' defense</h3>'+
     '<p class="smn">Expected points per shot given where '+esc(NAMES[off])+' shoots and how '+esc(NAMES[def])+' defends each zone: <b>'+m.expected.toFixed(2)+'</b> against a league average of '+m.league.toFixed(2)+' ('+LIB.sgn(m.expected - m.league, 2)+'). '+
     (Math.abs(m.mixEdge) >= 0.005 ? 'Where '+esc(NAMES[off])+' shoots from is worth '+LIB.sgn(m.mixEdge, 2)+' per shot by itself.' : '')+'</p>'+
     '<div class="scroll"><table class="stbl"><thead><tr><th class="l">Zone</th><th>Share of shots</th><th>'+esc(NAMES[off])+' FG%</th><th>'+esc(NAMES[def])+' allows</th><th>League</th><th>Expected FG%</th></tr></thead><tbody>';
@@ -4484,6 +4563,13 @@ function ord(n){ var s = ['th','st','nd','rd'], v = n % 100; return n + (s[(v - 
 function trendSvg(team){
   var g = games(team); if (g.length < 2) return '<p class="smn">Needs at least two games.</p>';
   var W = Math.max(300, (el('hub-trend') ? el('hub-trend').clientWidth : 700) || 700), H = 230, ml = 40, mr = 14, mt = 14, mb = 28, n = g.length;
+  /* each game's opponent as a logo under its bar, while the bars are wide enough to take one (as data URIs, so the saved image has them) */
+  var LU = window.NBA_UI, dark = !!(window.NBA_THEME && window.NBA_THEME.isDark()), lkey = function(tm){ return tm+(dark ? '|d' : ''); }, slot = (W - ml - mr) / n, lg = slot >= 20 ? Math.min(20, Math.floor(slot) - 4) : 0;
+  if (lg){
+    var opps = g.map(function(r){ return r.opp; }).filter(function(tm, i, a){ return a.indexOf(tm) === i; });
+    if (opps.some(function(tm){ return LU.logoData[lkey(tm)] === undefined; })) LU.logoFetch(opps, dark).then(function(){ var box = el('hub-trend'); if (box && S.team === team) box.innerHTML = trendSvg(team); });
+    if (g.some(function(r){ var v = LU.logoData[lkey(r.opp)]; return typeof v === 'string' && v; })){ mb += lg + 6; H += lg + 6; } else lg = 0;
+  }
   var margins = g.map(function(r){ return r.o[0] - r.p[0]; }), run = [], pf = 0, pa = 0, qf = 0, qa = 0;
   g.forEach(function(r){ pf += r.o[0]; pa += r.p[0]; qf += TD.poss(r.o); qa += TD.poss(r.p); run.push(netR(pf, pa, qf, qa)); });
   var lo = Math.min(Math.min.apply(null, margins), Math.min.apply(null, run), 0), hi = Math.max(Math.max.apply(null, margins), Math.max.apply(null, run), 0), pad = Math.max(2, (hi - lo) * 0.08); lo -= pad; hi += pad;
@@ -4495,7 +4581,8 @@ function trendSvg(team){
   margins.forEach(function(m, i){ var y0 = Y(0), y1 = Y(m); s += '<rect x="'+(X(i) - bw/2).toFixed(1)+'" y="'+Math.min(y0, y1).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+Math.max(1, Math.abs(y1 - y0)).toFixed(1)+'" style="fill:'+(m > 0 ? 'var(--freq)' : 'var(--hot)')+';opacity:.55"><title>Game '+(i+1)+': '+(m > 0 ? 'won' : 'lost')+' by '+Math.abs(m)+' ('+esc(NAMES[g[i].opp])+')</title></rect>'; });
   s += '<polyline fill="none" style="stroke:var(--ink)" stroke-width="2.2" points="'+run.map(function(v, i){ return X(i).toFixed(1)+','+Y(v).toFixed(1); }).join(' ')+'"/>';
   run.forEach(function(v, i){ s += '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(v).toFixed(1)+'" r="3" style="fill:var(--ink)"><title>After game '+(i+1)+': net rating '+LIB.sgn(v)+'</title></circle>'; });
-  s += '<text x="'+(W/2)+'" y="'+(H-6)+'" text-anchor="middle" font-size="11.5" style="fill:var(--muted)">Game number (bars: margin; line: season net rating)</text>';
+  if (lg) g.forEach(function(r, i){ var src = LU.logoData[lkey(r.opp)]; if (typeof src === 'string' && src) s += '<image href="'+src+'" x="'+(X(i) - lg/2).toFixed(1)+'" y="'+(H - mb + 5)+'" width="'+lg+'" height="'+lg+'"><title>Game '+(i+1)+': '+esc(NAMES[r.opp])+'</title></image>'; });
+  s += '<text x="'+(W/2)+'" y="'+(H-6)+'" text-anchor="middle" font-size="11.5" style="fill:var(--muted)">'+(lg ? 'Each game and its opponent' : 'Game number')+' (bars: margin; line: season net rating)</text>';
   return s+'</svg>';
 }
 function build(){
@@ -4508,7 +4595,7 @@ function build(){
 }
 function render(){
   var t = S.team, o = S.opp || nextOpp(t), sm = summary(t), up = MOD.upcoming(t, 8), res = resultsFor(t).slice(-10).reverse(), body = '';
-  S.opp = o; el('hub-opp').value = o; el('hub-h').innerHTML = '<span class="dotc big" style="background:'+tcol(t)+'"></span>'+esc(ARENA_NAME);
+  S.opp = o; el('hub-opp').value = o; el('hub-h').innerHTML = (NBA_UI.logo(t, 54, {cls:'in'}) || '<span class="dotc big" style="background:'+tcol(t)+'"></span>')+esc(ARENA_NAME);
   var xf = XH[t] ? ' <a class="xfollow" href="https://x.com/'+XH[t]+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc(NAMES[t])+' on X (opens in a new tab)"><span class="xi" style="background:'+tcol(t)+'" aria-hidden="true">X</span>@'+XH[t]+' on X <span class="xa" aria-hidden="true">\u2197</span></a>' : '';
   el('hub-lede').innerHTML = '<span class="hubteam"><b>Home of the '+esc(FULLN[t] || NAMES[t])+'.</b>'+xf+'</span> Everything about your favorite team in one place: where it stands, who it plays next and how that matchup looks, recent results, the rotation, the lineups that work, and how the season has gone game by game. Data through '+LIB.fmtDay(L.asof, true)+' ('+L.games+' games).';
   var kp = function(l, v, c){ return '<div class="hkpi"><div class="hl">'+l+'</div><div class="hv">'+v+'</div><div class="hc">'+c+'</div></div>'; };
@@ -4521,19 +4608,19 @@ function render(){
     var mine = nx.home ? gc.availH : gc.availA, theirs = nx.home ? gc.availA : gc.availH;
     mine.items.slice(0, 3).forEach(function(it){ pieces.push(esc(it.name)+' '+esc(String(it.status).toLowerCase())+' '+sgn(it.cost)); }); if (mine.items.length > 3) pieces.push((mine.items.length - 3)+' more out '+sgn(mine.items.slice(3).reduce(function(s, it){ return s + it.cost; }, 0)));
     theirs.items.slice(0, 3).forEach(function(it){ pieces.push(esc(it.name)+' ('+esc(NAMES[nx.opp])+') '+esc(String(it.status).toLowerCase())+' '+sgn(-it.cost)); }); if (theirs.items.length > 3) pieces.push((theirs.items.length - 3)+' more '+esc(NAMES[nx.opp])+' players out '+sgn(-theirs.items.slice(3).reduce(function(s, it){ return s + it.cost; }, 0)));
-    body += '<section class="card hubnext"><h2>Next game</h2><p class="nextl"><b>'+(nx.home ? '' : 'at ')+esc(NAMES[nx.opp])+'</b> \u00B7 '+when+(row ? ' \u00B7 '+esc(row[1]) : '')+'</p>'+
+    body += '<section class="card hubnext"><h2>Next game</h2><p class="nextl"><b>'+(nx.home ? '' : 'at ')+NBA_UI.logo(nx.opp, 26, {cls:'in'})+esc(NAMES[nx.opp])+'</b> \u00B7 '+when+(row ? ' \u00B7 '+esc(row[1]) : '')+'</p>'+
       '<p class="smn">'+esc(NAMES[t])+(nx.rest === null ? '' : ' on '+(nx.rest === 0 ? 'the second night of a back-to-back' : nx.rest+' day'+(nx.rest === 1 ? '' : 's')+' of rest'))+(nx.oppRest === null ? '' : '; '+esc(NAMES[nx.opp])+' on '+(nx.oppRest === 0 ? 'the second night of a back-to-back' : nx.oppRest+' day'+(nx.oppRest === 1 ? '' : 's')+' of rest'))+'.</p>'+
       '<div class="wp"><span>'+esc(NAMES[t])+' win chance</span><span class="pbar wide"><i class="g" style="width:'+(100*p).toFixed(0)+'%"></i></span><b>'+Math.round(100*p)+'%</b></div>'+
       '<p class="smn">Expected margin '+sgn(side * gc.margin)+': '+pieces.join(' \u00B7 ')+'. From the ratings, rest and the injury report in this build; see the Projections tab for how it is fitted.</p></section>';
   }
   body += '<section class="card hubmu" id="hub-mu"><h2>Matchup preview</h2><p class="smn">Where each team gets its shots against how the other defends each part of the floor. Zone results are pulled toward the league average, so a few attempts do not swing them. Pick any opponent above.</p><div class="mugrid">'+matchupHtml(CUR, t, o)+matchupHtml(CUR, o, t)+'</div></section>';
   body += '<section class="card hubres"><h2>Recent results</h2><div class="scroll"><table class="stbl" id="hub-res"><thead><tr><th class="l">Date</th><th class="l">Opponent</th><th>Result</th><th>Score</th><th>Rest</th></tr></thead><tbody>'+
-    res.map(function(r){ var home = r[3] === t, opp = home ? r[2] : r[3], ts = home ? r[6] : r[5], os = home ? r[5] : r[6], win = ts > os; return '<tr class="rowlink" data-gid="'+r[13]+'" tabindex="0" role="button" title="Open the box score"><td class="l">'+LIB.fmtDay(r[0])+'</td><td class="l">'+(home ? 'vs ' : 'at ')+esc(NAMES[opp])+'</td><td><b style="color:var(--'+(win ? 'freq' : 'hot')+')">'+(win ? 'W' : 'L')+'</b></td><td>'+ts+'-'+os+(r[7] ? ' (OT)' : '')+'</td><td>'+esc(MOD.restTag(t, r[0]) || '\u2013')+'</td></tr>'; }).join('')+'</tbody></table></div></section>';
+    res.map(function(r){ var home = r[3] === t, opp = home ? r[2] : r[3], ts = home ? r[6] : r[5], os = home ? r[5] : r[6], win = ts > os; return '<tr class="rowlink" data-gid="'+r[13]+'" tabindex="0" role="button" title="Open the box score"><td class="l">'+LIB.fmtDay(r[0])+'</td><td class="l">'+(home ? 'vs ' : 'at ')+NBA_UI.logo(opp, 18, {cls:'in'})+esc(NAMES[opp])+'</td><td><b style="color:var(--'+(win ? 'freq' : 'hot')+')">'+(win ? 'W' : 'L')+'</b></td><td>'+ts+'-'+os+(r[7] ? ' (OT)' : '')+'</td><td>'+esc(MOD.restTag(t, r[0]) || '\u2013')+'</td></tr>'; }).join('')+'</tbody></table></div></section>';
   body += '<section class="card hubrot"><h2>Rotation</h2><div class="scroll"><table class="stbl" id="hub-rot"><thead><tr><th class="l">Player</th><th>GP</th><th>MPG</th><th>PTS</th><th>REB</th><th>AST</th><th>TS%</th><th>Usage</th><th>On/off net</th></tr></thead><tbody></tbody></table></div><p class="smn">On/off needs 40+ minutes on and off the floor; early in the season it is very noisy.</p></section>';
   body += '<section class="card hublu" id="hub-lu"><h2>Lineups and duos</h2><div id="hub-lu-body"></div></section>';
   body += '<section class="card hubtr"><h2>The season so far</h2><div id="hub-trend"></div></section>';
   body += '<section class="card hubup"><h2>Coming up</h2><div class="scroll"><table class="stbl" id="hub-up"><thead><tr><th class="l">Date</th><th class="l">Opponent</th><th>Rest</th><th>Opponent rest</th><th>Win chance</th></tr></thead><tbody>'+
-    up.map(function(g){ var p2 = g.home ? MOD.winProb(t, g.opp, g.date) : 1 - MOD.winProb(g.opp, t, g.date); return '<tr><td class="l">'+LIB.fmtDay(g.date)+'</td><td class="l">'+(g.home ? 'vs ' : 'at ')+esc(NAMES[g.opp])+'</td><td>'+(g.rest === null ? '\u2013' : g.rest === 0 ? 'back-to-back' : g.rest+' day'+(g.rest === 1 ? '' : 's'))+'</td><td>'+(g.oppRest === null ? '\u2013' : g.oppRest === 0 ? 'back-to-back' : g.oppRest+' day'+(g.oppRest === 1 ? '' : 's'))+'</td><td>'+Math.round(100*p2)+'%</td></tr>'; }).join('')+'</tbody></table></div></section>';
+    up.map(function(g){ var p2 = g.home ? MOD.winProb(t, g.opp, g.date) : 1 - MOD.winProb(g.opp, t, g.date); return '<tr><td class="l">'+LIB.fmtDay(g.date)+'</td><td class="l">'+(g.home ? 'vs ' : 'at ')+NBA_UI.logo(g.opp, 18, {cls:'in'})+esc(NAMES[g.opp])+'</td><td>'+(g.rest === null ? '\u2013' : g.rest === 0 ? 'back-to-back' : g.rest+' day'+(g.rest === 1 ? '' : 's'))+'</td><td>'+(g.oppRest === null ? '\u2013' : g.oppRest === 0 ? 'back-to-back' : g.oppRest+' day'+(g.oppRest === 1 ? '' : 's'))+'</td><td>'+Math.round(100*p2)+'%</td></tr>'; }).join('')+'</tbody></table></div></section>';
   el('hub-body').innerHTML = body;
   el('hub-lu-body').setAttribute('data-lumode', S.lumode || 'lineups'); LINEUPS.mount(el('hub-lu-body'), t, CUR); el('hub-trend').innerHTML = trendSvg(t);
   var pstats = window.NBA_PLAYERSTATS ? window.NBA_PLAYERSTATS.compute(CUR) : {}, rows = Object.keys(pstats).map(function(k){ return pstats[k]; }).filter(function(d){ return d.team === t && d.gp > 0; }).sort(function(a, b){ return (b.mpg || 0) * b.gp - (a.mpg || 0) * a.gp; });
@@ -4541,6 +4628,7 @@ function render(){
   LIB.toolbar(el('hub-body').querySelector('.hubrot'), [{label:'Download rotation (CSV)', run:function(){ return LIB.saveTableCsv(el('hub-rot'), 'rotation-'+t+'.csv'); }}]);
   LIB.toolbar(el('hub-body').querySelector('.hubtr'), [{label:'Save chart as image', run:function(){ return LIB.svgToPng(el('hub-trend-svg')).then(function(b){ return LIB.save('season-'+t+'.png', b); }); }}]);
 }
+window.NBA_UI.onTheme.push(function(){ var box = el('hub-trend'); if (box && box.firstChild) box.innerHTML = trendSvg(S.team); });
 function init(){
   if (!TD || !MOD){ el('view-hub').innerHTML = '<h1>The Grindhouse</h1><p>This tab needs data this build does not have. Upload the latest nba_build.py and template.html and run the workflow again.</p>'; return; }
   build(); render();
@@ -4569,7 +4657,7 @@ function tcol(t){ var c = TC[t]; return c && /^[0-9a-f]{6}$/i.test(c[0]) ? '#'+c
 var COLS = [['MIN',1],['PTS',2],['REB',3],['AST',4],['STL',5],['BLK',6],['TO',7],['PF',8]];
 function boxTable(lines, team){
   var tot = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
-  var h = '<div class="scroll"><table class="stbl boxtbl"><thead><tr><th class="l">'+esc(NAMES[team])+'</th>'+COLS.map(function(c){ return '<th>'+c[0]+'</th>'; }).join('')+'<th>FG</th><th>3P</th><th>FT</th><th>+/-</th></tr></thead><tbody>';
+  var h = '<div class="scroll"><table class="stbl boxtbl"><thead><tr><th class="l">'+NBA_UI.logo(team, 20, {cls:'in'})+esc(NAMES[team])+'</th>'+COLS.map(function(c){ return '<th>'+c[0]+'</th>'; }).join('')+'<th>FG</th><th>3P</th><th>FT</th><th>+/-</th></tr></thead><tbody>';
   lines.forEach(function(r, i){
     for (var k = 1; k <= 15; k++) tot[k] += r[k];
     h += '<tr'+(i === 4 ? ' class="sep"' : '')+'><td class="l"><span data-pid="'+r[0]+'" role="link" tabindex="0">'+esc(LIB.pname(r[0]))+'</span>'+(r[17] ? '' : '')+'</td>'+COLS.map(function(c){ return '<td>'+r[c[1]]+'</td>'; }).join('')+'<td>'+r[9]+'-'+r[10]+'</td><td>'+r[11]+'-'+r[12]+'</td><td>'+r[13]+'-'+r[14]+'</td><td>'+(r[16] === null || r[16] === undefined ? '\u2013' : (r[16] > 0 ? '+' : '')+r[16])+'</td></tr>';
@@ -4612,11 +4700,11 @@ function open(gid){
   var g = BOX[gid], r = SCHED[gid], sec = el('gamedetail'); if (!g || !r || !sec) return;
   cur = gid; var away = r[2], home = r[3], date = r[0];
   sec.hidden = false;
-  sec.innerHTML = '<div class="gdhead"><div><h2 id="gd-h">'+esc(NAMES[away])+' '+r[5]+', '+esc(NAMES[home])+' '+r[6]+(r[7] ? ' (OT)' : '')+'</h2><p class="smn">'+LIB.fmtDay(date, true)+(r[8] ? ' \u00B7 NBA Cup championship game' : '')+
+  sec.innerHTML = '<div class="gdhead"><div><h2 id="gd-h">'+NBA_UI.logo(away, 30, {cls:'in'})+esc(NAMES[away])+' '+r[5]+', '+NBA_UI.logo(home, 30, {cls:'in'})+esc(NAMES[home])+' '+r[6]+(r[7] ? ' (OT)' : '')+'</h2><p class="smn">'+LIB.fmtDay(date, true)+(r[8] ? ' \u00B7 NBA Cup championship game' : '')+
       (MOD ? ' \u00B7 '+esc(NAMES[away])+': '+esc(MOD.restTag(away, date) || 'rest unknown')+'; '+esc(NAMES[home])+': '+esc(MOD.restTag(home, date) || 'rest unknown') : '')+'</p></div><button type="button" class="linkbtn" id="gd-close">Close \u2715</button></div>'+
     '<h3>Score margin through the game</h3><div id="gd-flow">'+'</div><p class="smn" id="gd-flowtxt"></p>'+
     '<h3>Box score</h3><div class="gdbox"><div>'+boxTable(g[3], away)+'</div><div>'+boxTable(g[2], home)+'</div></div><p class="smn">Plus-minus is rebuilt from substitution records and left blank for the few games where those records do not agree with the box score. The five starters come first.</p>'+
-    '<h3>Shot maps</h3><div class="gdmaps">'+[0, 1].map(function(k){ var team = k ? home : away; return '<figure class="chartfig"><figcaption>'+esc(NAMES[team])+' <span class="smn" id="gd-s'+k+'"></span></figcaption><div class="box" id="gd-b'+k+'"><canvas id="gd-c'+k+'" tabindex="0" role="application" aria-label="Shot map for '+esc(NAMES[team])+'"></canvas><div class="empty" id="gd-e'+k+'">No shots recorded.</div><div class="tip" id="gd-t'+k+'" role="status"></div></div></figure>'; }).join('')+'</div><p class="smn">Dots are shots (filled for makes, crosses for misses). Shading shows how the team\u2019s shots were spread over the floor; the numbers in each zone are its share of shots and made/attempted. Shots farther than 40 feet are not tracked, and the shot maps come from play-by-play, so they can differ from the box score by a shot or two.</p>';
+    '<h3>Shot maps</h3><div class="gdmaps">'+[0, 1].map(function(k){ var team = k ? home : away; return '<figure class="chartfig"><figcaption>'+NBA_UI.logo(team, 20, {cls:'in'})+esc(NAMES[team])+' <span class="smn" id="gd-s'+k+'"></span></figcaption><div class="box" id="gd-b'+k+'"><canvas id="gd-c'+k+'" tabindex="0" role="application" aria-label="Shot map for '+esc(NAMES[team])+'"></canvas><div class="empty" id="gd-e'+k+'">No shots recorded.</div><div class="tip" id="gd-t'+k+'" role="status"></div></div></figure>'; }).join('')+'</div><p class="smn">Dots are shots (filled for makes, crosses for misses). Shading shows how the team\u2019s shots were spread over the floor; the numbers in each zone are its share of shots and made/attempted. Shots farther than 40 feet are not tracked, and the shot maps come from play-by-play, so they can differ from the box score by a shot or two.</p>';
   el('gd-flow').innerHTML = flowSvg(g[1], home, away);
   if (g[1] && g[1].length){ var mx = Math.max.apply(null, g[1]), mn = Math.min.apply(null, g[1]); el('gd-flowtxt').textContent = 'Largest lead: '+esc(NAMES[home])+' by '+Math.max(0, mx)+', '+esc(NAMES[away])+' by '+Math.max(0, -mn)+'.'; }
   var ord = ORD[gid], shots = ord === undefined ? null : gameShots(ord), lg = APP.tally([CUR], null, 'reg', {loc:'all', shot:'all', create:'all', last:0}, null), cs = ensureCharts();
@@ -4689,7 +4777,7 @@ function table(a){
   var ser = series(a), dates = SNAP.dates, n = dates.length;
   var out = ser.filter(function(p){ return !p.now; }).length;
   var rows = ser.filter(function(p){ return p.now || S.showOut; }).map(function(p){
-    return '<tr'+(p.now ? '' : ' class="zero"')+'><td class="l"><span data-pid="'+p.pid+'" role="link" tabindex="0">'+esc(p.name)+'</span> <span class="smn">'+esc(p.team)+'</span></td><td>'+(p.now ? '#'+p.now : 'out')+'</td><td>#'+p.best+'</td><td>'+p.days+' of '+n+'</td><td class="l">'+LIB.fmtDay(dates[p.first])+'</td><td class="l">'+(p.now ? 'still in' : 'out since '+LIB.fmtDay(dates[Math.min(n-1, p.last+1)]))+'</td></tr>';
+    return '<tr'+(p.now ? '' : ' class="zero"')+'><td class="l"><span data-pid="'+p.pid+'" role="link" tabindex="0">'+esc(p.name)+'</span> <span class="smn">'+NBA_UI.logo(p.team, 16, {cls:'in'})+esc(p.team)+'</span></td><td>'+(p.now ? '#'+p.now : 'out')+'</td><td>#'+p.best+'</td><td>'+p.days+' of '+n+'</td><td class="l">'+LIB.fmtDay(dates[p.first])+'</td><td class="l">'+(p.now ? 'still in' : 'out since '+LIB.fmtDay(dates[Math.min(n-1, p.last+1)]))+'</td></tr>';
   }).join('');
   return '<p class="checks"><label><input type="checkbox" id="tr-showout"'+(S.showOut ? ' checked' : '')+'> Show the '+out+' player'+(out === 1 ? '' : 's')+' who dropped out of the top 5</label>'+(hasShare(a) ? '<label><input type="checkbox" id="tr-share"'+(S.share ? ' checked' : '')+'> Plot predicted share of the vote instead of rank</label>' : '')+'</p><div class="scroll"><table class="stbl" id="tr-table"><thead><tr><th class="l">Player</th><th>Now</th><th>Best</th><th>Days in top 5</th><th class="l">First entered</th><th class="l">Status</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
@@ -4778,7 +4866,7 @@ function init(){
     '<section class="card aboutsec"><h2>What is here</h2><dl class="about"><dt>Shot Charts</dt><dd>Every tracked shot since 2002-03 by zone (seasons before 2022-23 load when picked), with filters, comparisons, a difference map, shot quality against expectation, career arcs and shot-profile twins.</dd><dt>League Leaders</dt><dd>Fourteen leaderboards, per game or season totals.</dd><dt>Awards Watch</dt><dd>Top-5 candidates for six awards, shown as predicted shares of the vote, and projected All-NBA, All-Defensive and All-Rookie teams, from stat models calibrated on the real voting since 2003-04, plus a day-by-day tracker of each race this season.</dd><dt>League Scoreboard</dt><dd>Every game day\u2019s scores with full box scores, score flow and shot maps, plus the standings.</dd><dt>Team Stats</dt><dd>Any two of 42 team statistics against each other, lineups and pairs, and defense shot charts.</dd><dt>Player Stats</dt><dd>Any two of about 40 player statistics against each other, including on/off ratings.</dd><dt>Projections</dt><dd>Projected wins and playoff odds, and how hard each team\u2019s schedule ahead is.</dd><dt>'+esc(window.NBA_ARENA_NAME || 'The Grindhouse')+'</dt><dd>Your favorite team\u2019s home, named after its arena: standing, next game, matchup preview, results, rotation, lineups and season trend.</dd></dl></section>'+
     '<section class="card aboutsec"><h2>How well the models reproduce history</h2><div id="ab-score"></div></section>'+
     (L.backtest && L.backtest.length ? '<section class="card aboutsec" id="ab-hist"><h2>The same models on every season since 2002-03</h2><p class="smn">The Rookie ladder, the All-NBA rule and the Clutch formula were set while looking at 2022-23 to 2025-26, so the seasons before that are a true out-of-sample test for them. The defensive ballot weights, the MVP and Sixth Man team-success weights and the Most Improved rules were fitted on the real voting and awards of all of these seasons, each held out in turn when tested. Each cell is where the real winner ranked (lower is better); the team columns are how many of the real selections the model\u2019s picks included.</p><div id="ab-hist-body"></div></section>' : '')+
-    '<section class="card aboutsec"><h2>Things to keep in mind</h2><ul class="about"><li>Everything comes from ESPN play-by-play and box scores, republished by sportsdataverse. Shot locations are ESPN\u2019s, so totals will not match NBA.com exactly.</li><li>The photo of the night\u2019s top scorer on Today is ESPN\u2019s headshot. It is the one picture the page does not carry itself: your browser fetches it from ESPN\u2019s image server when the page opens, and the band stands without it if it does not come.</li><li>Shots farther than 40 feet, free throws, All-Star games and the NBA Cup final are left out of the shot totals.</li><li>The stand-ins for tracking data (catch-and-shoot style versus off the dribble) read ESPN\u2019s shot descriptions; they work best on threes. Screens, pick-and-roll and defender distance are not in this data at all.</li><li>On/off ratings and lineups are rebuilt from substitution records and used only for games where every player\u2019s rebuilt minutes agree with the box score (about 97% of games). They are noisy, especially early in a season.</li><li>Ratings are per 100 possessions with possessions estimated from the box score, so they will not match NBA.com to the decimal.</li><li>The projections ignore injuries, trades and tiebreaker rules, and the schedule data is missing the last two games per team.</li><li>Early in a season every list is a small sample and will keep reshuffling.</li>'+(window.NBA_ARCHIVE && window.NBA_ARCHIVE.keys().length ? '<li>Seasons before the last five are kept in separate files and load when you pick them (about 1 to 2 MB each) on the Shot Charts, Team Stats, Player Stats and defense-chart season menus. The Awards Watch, League Scoreboard, Projections and Grindhouse tabs cover the last five seasons only. Before 2017-18 ESPN\u2019s substitution records are too thin to rebuild lineups, so those seasons have no on/off or lineup figures; each season menu says so. Old franchises appear under today\u2019s codes (Seattle as OKC, New Jersey as BKN).</li>' : '')+'</ul></section>';
+    '<section class="card aboutsec"><h2>Things to keep in mind</h2><ul class="about"><li>Everything comes from ESPN play-by-play and box scores, republished by sportsdataverse. Shot locations are ESPN\u2019s, so totals will not match NBA.com exactly.</li><li>The team logos, and the photo of the night\u2019s top scorer on Today, are ESPN\u2019s. They are the only pictures the page does not carry itself: your browser fetches them from ESPN\u2019s image server as they come into view. If they do not come, the page shows the team colors and the lettered chart marks it used before, and the scorer\u2019s band stands without the photo.</li><li>Shots farther than 40 feet, free throws, All-Star games and the NBA Cup final are left out of the shot totals.</li><li>The stand-ins for tracking data (catch-and-shoot style versus off the dribble) read ESPN\u2019s shot descriptions; they work best on threes. Screens, pick-and-roll and defender distance are not in this data at all.</li><li>On/off ratings and lineups are rebuilt from substitution records and used only for games where every player\u2019s rebuilt minutes agree with the box score (about 97% of games). They are noisy, especially early in a season.</li><li>Ratings are per 100 possessions with possessions estimated from the box score, so they will not match NBA.com to the decimal.</li><li>The projections ignore injuries, trades and tiebreaker rules, and the schedule data is missing the last two games per team.</li><li>Early in a season every list is a small sample and will keep reshuffling.</li>'+(window.NBA_ARCHIVE && window.NBA_ARCHIVE.keys().length ? '<li>Seasons before the last five are kept in separate files and load when you pick them (about 1 to 2 MB each) on the Shot Charts, Team Stats, Player Stats and defense-chart season menus. The Awards Watch, League Scoreboard, Projections and Grindhouse tabs cover the last five seasons only. Before 2017-18 ESPN\u2019s substitution records are too thin to rebuild lineups, so those seasons have no on/off or lineup figures; each season menu says so. Old franchises appear under today\u2019s codes (Seattle as OKC, New Jersey as BKN).</li>' : '')+'</ul></section>';
   el('ab-score').innerHTML = scorecard();
   if (L.backtest && L.backtest.length) el('ab-hist-body').innerHTML = histTable();
   LIB.toolbar(el('view-about').querySelectorAll('.aboutsec')[2], [{label:'Download scorecard (CSV)', run:function(){ return LIB.saveTableCsv(el('ab-score').querySelector('table'), 'model-scorecard.csv'); }}]);
@@ -4831,6 +4919,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 (function(){
   var LIB = window.NBA_LIB, L = LIB.L, CUR = LIB.CUR, NAMES = window.NBA_TEAMNAMES || {}, FAV = window.NBA_FAV || 'MEM', MOD = window.NBA_MODEL, AWD = window.NBA_AWARDS, ST = (window.NBA_STANDINGS || {})[CUR] || {};
   var el = function(id){ return document.getElementById(id); }, esc = function(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); };
+  var LG = window.NBA_UI.logo;   /* a team's logo as markup */
   var FULL = {}; (L.players || []).forEach(function(){}); Object.keys(NAMES).forEach(function(t){ FULL[t] = NAMES[t]; });
   function dayLabel(d){ var dt = new Date(d + 'T12:00:00Z'); return dt.toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric', timeZone:'UTC'}); }
   function pct(p){ return Math.round(100 * p) + '%'; }
@@ -4847,7 +4936,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   /* a score card: two team rows with colour bars, the winner in ink, the top player underneath */
   function scoreCard(r){
     var done = r[4] === 1, hw = done && r[6] > r[5], fav = r[2] === FAV || r[3] === FAV;
-    var row = function(tm, pts, won){ return '<div class="scrow'+(won ? ' won' : '')+'"><i class="scbar" style="background:'+tcol(tm)+'"></i><span class="scteam"><span data-team="'+tm+'" role="link" tabindex="0">'+esc(NAMES[tm] || tm)+'</span></span>'+(done ? '<b class="scpts">'+pts+'</b>' : '')+'</div>'; };
+    var row = function(tm, pts, won){ return '<div class="scrow'+(won ? ' won' : '')+'">'+LG(tm, 22, {fb:'bar'})+'<span class="scteam"><span data-team="'+tm+'" role="link" tabindex="0">'+esc(NAMES[tm] || tm)+'</span></span>'+(done ? '<b class="scpts">'+pts+'</b>' : '')+'</div>'; };
     var foot = done ? '<div class="scfoot">'+topLine(r[14])+'</div>' : tonightFoot(r);
     return '<article class="sc'+(fav ? ' mem' : '')+(done ? ' done' : '')+'">'+row(r[2], r[5], done && !hw)+row(r[3], r[6], hw)+(r[7] ? '<span class="sctag">OT</span>' : '')+(r[8] ? '<span class="sctag cup">Cup final</span>' : '')+foot+'</article>';
   }
@@ -4879,7 +4968,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     };
     var html = sides.map(function(s){
       var n = s.counted.length + s.rest.length;
-      return '<div class="scinj-t"><i class="scbar" style="background:'+tcol(s.team)+'"></i><span>'+esc(NAMES[s.team] || s.team)+'</span>'+(n ? '' : '<span class="scinj-0">no one listed</span>')+'</div>'+
+      return '<div class="scinj-t">'+LG(s.team, 20, {fb:'bar'})+'<span>'+esc(NAMES[s.team] || s.team)+'</span>'+(n ? '' : '<span class="scinj-0">no one listed</span>')+'</div>'+
         (n ? '<ul>'+s.counted.map(function(x){ return row(x, false); }).join('')+s.rest.map(function(x){ return row(x, true); }).join('')+'</ul>' : '');
     }).join('');
     return '<div class="scinj" id="scinj-'+r[13]+'" role="group" aria-label="Injury report, '+esc(NAMES[r[2]] || r[2])+' at '+esc(NAMES[r[3]] || r[3])+'" hidden>'+html+
@@ -4892,7 +4981,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
       var rows = conf[c].sort(function(a, b){ return b.pct - a.pct || b.w - a.w; }), lead = rows[0], favIdx = rows.findIndex(function(r){ return r.tm === FAV; });
       var show = rows.slice(0, 6); if (favIdx >= 6) show = rows.slice(0, 5).concat([rows[favIdx]]);
       return '<div class="tdconf"><h3>'+c+'</h3><ol class="tdstl">'+show.map(function(r){ var gb = ((lead.w - r.w) + (r.l - lead.l)) / 2, i = rows.indexOf(r) + 1, s5 = lastN(r.tm, 5);
-        return '<li'+(r.tm === FAV ? ' class="mem"' : '')+'><span class="tdrank">'+i+'</span><i class="scbar" style="background:'+tcol(r.tm)+'"></i><span class="tdtm"><span data-team="'+r.tm+'" role="link" tabindex="0">'+esc(NAMES[r.tm] || r.tm)+'</span></span><b class="tdwl">'+r.w+'-'+r.l+'</b><span class="tdgb">'+(gb ? gb.toFixed(gb % 1 ? 1 : 0)+' GB' : 'lead')+'</span><span class="tdl5">'+boxes(r.tm, 5)+'</span></li>'; }).join('')+'</ol></div>';
+        return '<li'+(r.tm === FAV ? ' class="mem"' : '')+'><span class="tdrank">'+i+'</span>'+LG(r.tm, 20, {fb:'bar'})+'<span class="tdtm"><span data-team="'+r.tm+'" role="link" tabindex="0">'+esc(NAMES[r.tm] || r.tm)+'</span></span><b class="tdwl">'+r.w+'-'+r.l+'</b><span class="tdgb">'+(gb ? gb.toFixed(gb % 1 ? 1 : 0)+' GB' : 'lead')+'</span><span class="tdl5">'+boxes(r.tm, 5)+'</span></li>'; }).join('')+'</ol></div>';
     }).join('');
   }
   function racesHtml(){
@@ -4900,7 +4989,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     var lad = AWD.ladders(), names = {mvp:'MVP', dpoy:'Defensive Player', roy:'Rookie of the Year', smoy:'Sixth Man', mip:'Most Improved'};
     return Object.keys(names).map(function(a){ var list = lad[a] || [], sh = AWD.shares(list, a), top = list.slice(0, 3); if (!top.length) return '<div class="tdrace"><h3>'+names[a]+'</h3><p class="smn">Not enough games yet.</p></div>';
       var lead = top[0], ls = sh ? sh[0] : null;
-      return '<div class="tdrace"><h3>'+names[a]+'</h3><div class="rclead"><i class="scbar" style="background:'+tcol(lead.p.team)+'"></i><div><span data-pid="'+lead.p.pid+'" role="link" tabindex="0" class="rcname">'+esc(lead.p.name)+'</span><span class="smn"> '+esc(lead.p.team)+'</span></div><b>'+(ls !== null ? AWD.sharePct(ls) : lead.score.toFixed(1))+'</b></div>'+
+      return '<div class="tdrace"><h3>'+names[a]+'</h3><div class="rclead">'+LG(lead.p.team, 22, {fb:'bar'})+'<div><span data-pid="'+lead.p.pid+'" role="link" tabindex="0" class="rcname">'+esc(lead.p.name)+'</span><span class="smn"> '+esc(lead.p.team)+'</span></div><b>'+(ls !== null ? AWD.sharePct(ls) : lead.score.toFixed(1))+'</b></div>'+
         (ls !== null ? '<div class="rcbar"><span style="width:'+(100*ls).toFixed(1)+'%"></span></div>' : '')+
         '<ol class="rcrest">'+top.slice(1).map(function(r, i){ return '<li><span data-pid="'+r.p.pid+'" role="link" tabindex="0">'+esc(r.p.name)+'</span><b>'+(sh ? AWD.sharePct(sh[i+1]) : r.score.toFixed(1))+'</b></li>'; }).join('')+'</ol></div>'; }).join('');
   }
@@ -4910,7 +4999,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     var sim = null, trend = null; try { sim = MOD.simulate(4000, 7).teams[FAV]; } catch (e) {}
     try { var g = MOD.allGames(), last = g.dates[g.dates.length - 1], d = new Date(last + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 7); var before = MOD.ratingsBefore(d.toISOString().slice(0, 10)), now = MOD.ratings(CUR); if (before && before.r[FAV] !== undefined) trend = now.r[FAV] - before.r[FAV]; } catch (e) {}
     var next = (L.sched || []).filter(function(r){ return r[4] === 0 && (r[2] === FAV || r[3] === FAV); }).sort(function(a, b){ return a[0] < b[0] ? -1 : 1; })[0], nx = '';
-    if (next && MOD && MOD.gameChance){ var home = next[3] === FAV, gc = MOD.gameChance(next[3], next[2], next[0]), p = home ? gc.p : 1 - gc.p; nx = '<div class="tynext"><span class="smn">Next</span><div>'+(home ? 'vs ' : 'at ')+esc(NAMES[home ? next[2] : next[3]])+'<span class="smn"> \u00B7 '+dayLabel(next[0])+(next[1] ? ', '+esc(next[1]) : '')+'</span></div><div class="scprob small"><span class="pa" style="width:'+(100*p).toFixed(1)+'%;background:'+tcol(FAV)+'"></span><span class="pb" style="width:'+(100*(1-p)).toFixed(1)+'%;background:var(--chip)"></span></div><b>'+pct(p)+'</b></div>'; }
+    if (next && MOD && MOD.gameChance){ var home = next[3] === FAV, gc = MOD.gameChance(next[3], next[2], next[0]), p = home ? gc.p : 1 - gc.p; nx = '<div class="tynext"><span class="smn">Next</span><div>'+(home ? 'vs ' : 'at ')+LG(home ? next[2] : next[3], 20, {cls:'in'})+esc(NAMES[home ? next[2] : next[3]])+'<span class="smn"> \u00B7 '+dayLabel(next[0])+(next[1] ? ', '+esc(next[1]) : '')+'</span></div><div class="scprob small"><span class="pa" style="width:'+(100*p).toFixed(1)+'%;background:'+tcol(FAV)+'"></span><span class="pb" style="width:'+(100*(1-p)).toFixed(1)+'%;background:var(--chip)"></span></div><b>'+pct(p)+'</b></div>'; }
     var s5 = lastN(FAV, 10);
     return '<div class="tyhead"><div class="tyrec"><b>'+s.w+'-'+s.l+'</b><span>'+ordinal(rank)+' in the '+esc(s.conf)+(streak(FAV) ? ' \u00B7 '+esc(streak(FAV)) : '')+'</span></div><span class="tdl5 big">'+boxes(FAV, 10)+'</span></div>'+
       (sim ? '<div class="tyodds"><div class="tystack" title="Top six '+pct(sim.top6)+', play-in '+pct(sim.playin)+', out '+pct(sim.out)+'"><span class="o1" style="width:'+(100*sim.top6).toFixed(1)+'%"></span><span class="o2" style="width:'+(100*sim.playin).toFixed(1)+'%"></span><span class="o3" style="width:'+(100*sim.out).toFixed(1)+'%"></span></div><div class="tykey"><span><i class="o1"></i>top six <b>'+pct(sim.top6)+'</b></span><span><i class="o2"></i>play-in <b>'+pct(sim.playin)+'</b></span><span><i class="o3"></i>out <b>'+pct(sim.out)+'</b></span><span class="tywins">projected <b>'+sim.exp.toFixed(0)+'</b> wins <span class="smn">('+sim.p10+'\u2013'+sim.p90+')</span></span>'+(trend !== null ? '<span class="tytrend '+(trend >= 0 ? 'up' : 'down')+'">'+(trend >= 0 ? '\u25B2' : '\u25BC')+' '+Math.abs(trend).toFixed(1)+' <span class="smn">rating this week</span></span>' : '')+'</div></div>' : '')+nx;
@@ -4941,7 +5030,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     return '<article class="tytop has-photo" aria-label="Top scorer"'+(vars ? ' style="'+vars+'"' : '')+'>'+
       '<img class="tytop-ph" alt="" decoding="async" referrerpolicy="no-referrer" src="'+half+'" srcset="'+half+' 1x, '+full+' 2x">'+
       '<div class="tytop-t"><span class="tytop-k">Top scorer</span><h3>'+who(p)+'</h3>'+
-      '<p class="tytop-g">'+esc(NAMES[p.team] || p.team)+(mine > theirs ? ' beat ' : ' lost to ')+esc(NAMES[p.opp] || p.opp)+', '+Math.max(mine, theirs)+'-'+Math.min(mine, theirs)+(r[7] ? ' in overtime' : '')+'</p>'+
+      '<p class="tytop-g">'+LG(p.team, 20, {dark:true, cls:'in'})+esc(NAMES[p.team] || p.team)+(mine > theirs ? ' beat ' : ' lost to ')+LG(p.opp, 20, {dark:true, cls:'in'})+esc(NAMES[p.opp] || p.opp)+', '+Math.max(mine, theirs)+'-'+Math.min(mine, theirs)+(r[7] ? ' in overtime' : '')+'</p>'+
       (line ? '<p>'+line+'</p>' : '')+
       (t.tied.length ? '<p>Also '+p.pts+': '+t.tied.map(who).join(', ')+'</p>' : '')+
       '</div><div class="tytop-n"><b>'+p.pts+'</b><span>points</span></div></article>';
@@ -4957,7 +5046,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
       '<section class="tyblock"><div class="tyhd"><h2>'+(nextDay ? 'Next: '+esc(dayLabel(nextDay)) : 'Next games')+'</h2><a href="#projections">Projections</a></div>'+(nextGames.length ? '<div class="scstrip">'+nextGames.map(scoreCard).join('')+'</div>' : '<p class="smn">No games scheduled.</p>')+'<p class="smn tynote">Bars are each side\u2019s win chance from the ratings, rest and the injury report in this build.</p></section>'+
       '<div class="tytwo">'+
         '<section class="card tyblock typad"><div class="tyhd"><h2>Standings</h2><a href="#standings">Full table</a></div><div class="tdconfs">'+standingsHtml()+'</div></section>'+
-        '<section class="card tyblock typad tyteam" style="--tc:'+tcol(FAV)+'"><div class="tyhd"><h2>'+esc(NAMES[FAV] || FAV)+'</h2><a href="#hub">Team page</a></div>'+teamHtml()+'</section>'+
+        '<section class="card tyblock typad tyteam" style="--tc:'+tcol(FAV)+'"><div class="tyhd"><h2>'+LG(FAV, 30, {cls:'in'})+esc(NAMES[FAV] || FAV)+'</h2><a href="#hub">Team page</a></div>'+teamHtml()+'</section>'+
       '</div>'+
       '<section class="card tyblock typad"><div class="tyhd"><h2>Award races</h2><a href="#awards">Awards Watch</a></div><div class="tdraces">'+racesHtml()+'</div><p class="smn tynote">Predicted share of the vote if the season ended today.</p></section>';
     var ph = el('view-today').querySelector('.tytop-ph');   /* no photo of this player, or ESPN out of reach: the band stands without one */
