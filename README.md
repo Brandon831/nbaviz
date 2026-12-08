@@ -240,7 +240,7 @@ Grindhouse next-game panel itemizes the margin. If the feed cannot be read the p
 ## The November 2026 batch: a front page, depth for analysts, and a lighter first load
 
 - **Today** is the landing tab: last night's results with the top-player lines (and, since December 2026, the night's top scorer
-  with his photo; see below), the next slate with win chances and who is out, a
+  with his photo; see below), the next slate with win chances and who is out (the count opens the list; see below), a
   standings snapshot (games behind, last five), the five award races as vote shares, and the favorite team's record, odds (4,000
   simulations) and next game. Everything on it is composed from data the other tabs already carry.
 - **Shaded tables.** The Players, Team Stats and standings tables tint each numeric column by percentile (warm is better, lower-is-better
@@ -346,6 +346,16 @@ text at 7.7:1). The photo is the one image the page does not carry: the reader's
 `a.espncdn.com/i/headshots/nba/players/full/<player id>.png` (ESPN's half-size copy on ordinary screens, the 600 px original on dense
 ones, no referrer sent), and if it does not come (no headshot for that player, ESPN out of reach) the band closes up and stands
 without it. Nothing in the build changes, and a cloud session shows the photo only if its environment allows `a.espncdn.com`.
+
+**Who is out, on Today.** Each coming game's card counts the players on the two teams' injury reports ("9 listed out"). The count is a
+button that opens the list inside the card: for each side, the players with their designation (Out, Day-To-Day, Suspension), the
+injury and the return date as ESPN gives them; a side with nobody listed says so. The players the win chance counts come first, in the
+model's order (costliest first); the rest of that team's listings follow in grey, with a note that they do not move the win chance
+(due back by the day of the game, or too little floor time to be rated: under 8 minutes a game, or no games this season or last). A
+listing whose return date falls before the game is left out. The count is the number of names the list shows; it used to be only the
+players the model prices, so San Antonio at Memphis on December 8 said 4 where nine were listed. In a cloud session the build cannot
+read ESPN's report, so the count never appears; to see it, put a logged report (`logs/injuries/<day>.json`, its `report` object) in
+place of `"injuries":{}` in a test copy of the built page.
 
 Removed: gradients, shine, drop
 shadows, hover lifts, uppercase tracked labels, pill radii. The shot-chart palette (cold blue, hot ember, teal for shot share) is read
