@@ -51,8 +51,9 @@ The first full build takes 5 to 10 minutes (download plus 24 cached seasons); la
   Read tool before declaring a visual change done; add `#today`, `#shots` etc. to the URL to open a tab.
 - `site.api.espn.com` is not on the environment's default allowlist, so a cloud build says the injury report could not be read.
   That is expected; the GitHub Actions build fetches it. Do not try to work around it.
-- The Today page's top-scorer photo is fetched by the browser from `a.espncdn.com`. Screenshots show the band without it unless the
-  session's environment allows that host (the `nbaviz` environment does); the band without a photo is the intended fallback, not a bug.
+- Team logos and the Today page's top-scorer photo are fetched by the browser from `a.espncdn.com`. Unless the session's environment
+  allows that host (the `nbaviz` environment does), screenshots show color bars, lettered scatter marks and no photo; that is the
+  intended fallback, not a bug. Add a logo with `UI.logo(team, px, opt)` in `template.html` rather than a new `<img>`.
 - Push a branch and open a pull request; merging to `main` triggers the deploy workflow.
 
 ## Before committing

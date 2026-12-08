@@ -347,6 +347,22 @@ text at 7.7:1). The photo is the one image the page does not carry: the reader's
 ones, no referrer sent), and if it does not come (no headshot for that player, ESPN out of reach) the band closes up and stands
 without it. Nothing in the build changes, and a cloud session shows the photo only if its environment allows `a.espncdn.com`.
 
+**Team logos.** Wherever a team is named, its logo stands beside the name: the score cards, standings, top-scorer band and award
+races on Today; the scoreboard's games, standings and game pages (heading, box scores, shot maps); the player line on Shot Charts;
+every row of League Leaders; the Awards cards, ladders, lists and race table; the Player Stats team column and player card; the Team
+Stats and Projections tables; and the team page's title, next game, matchup headings, results and schedule. Two charts draw teams as
+logos: the Team Stats scatter (a highlighted team's logo is larger, on a disc ringed in the team's color) and the team page's season
+chart (each game's opponent under its bar, while the bars are wide enough). The Player Stats scatter keeps its dots: 275 logos would
+be noise. `UI.logo(team, px, opt)` in `template.html` returns the markup; new places need only that call.
+
+The logos are ESPN's, fetched by the reader's browser from `a.espncdn.com` by the team code the data already uses (64 px beside a
+name, 200 px in a heading, ESPN's dark-background set in dark mode and on the dark bands, no referrer sent, loaded as they scroll
+into view). Nothing is added to the build or the repository. If a logo does not come (ESPN out of reach, or an old code such as SEA
+or NJ in an archived season) the page shows what it showed before logos: the color bar or dot, the lettered scatter mark, or just
+the name; a team that fails once is not asked for again. A past season shows the franchise's current logo. The charts fetch their
+logos as data URIs instead, because a chart saved as an image cannot fetch anything; the saved image therefore carries them. On a
+phone the standings and recent-results tables give up some cell padding so they still fit with logos.
+
 **Who is out, on Today.** Each coming game's card counts the players on the two teams' injury reports ("9 listed out"). The count is a
 button that opens the list inside the card: for each side, the players with their designation (Out, Day-To-Day, Suspension), the
 injury and the return date as ESPN gives them; a side with nobody listed says so. The players the win chance counts come first, in the
