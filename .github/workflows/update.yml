@@ -11,6 +11,9 @@ on:
     - cron: '30 19 * * *'
     - cron: '30 23 * * *'
   workflow_dispatch:           # also lets you run it by hand from the Actions tab
+  push:                        # and whenever a change lands on main (merging a Claude Code branch rebuilds the site within minutes)
+    branches: [main]
+    paths-ignore: ['logs/**', 'README.md', 'CLAUDE.md', '*.txt']
 
 permissions:
   contents: write          # the build commits each day's injury report to logs/injuries/
