@@ -672,6 +672,18 @@ th[aria-sort=ascending]::after{content:" \25B2";font-size:.75em;color:var(--mute
 .scfoot{border-top:1px solid var(--rule);margin-top:4px;padding-top:6px;font-size:13px;color:var(--muted)}.scfoot .tdtop{color:var(--ink);font-weight:600}
 .scprob{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--chip);margin:2px 0 6px}.scprob span{display:block;height:100%}.scprob.small{height:5px;margin:4px 0 2px}
 .scmeta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--muted)}
+/* who is on the injury report for a coming game: the count in the card's foot is a button that opens the list in place */
+.scout{font:inherit;color:var(--cold);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.scout::after{content:"\25BE";display:inline-block;margin-left:4px}.scout[aria-expanded="true"]::after{content:"\25B4"}
+.scout:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:3px}
+.scstrip.hasopen{align-items:start}
+.scinj{margin-top:8px;padding-top:8px;border-top:1px solid var(--rule);font-size:13px;color:var(--ink)}
+.scinj-t{display:flex;align-items:center;gap:8px;font-weight:700;margin:10px 0 4px}.scinj-t:first-child{margin-top:0}.scinj-0{font-weight:400;color:var(--muted)}
+.scinj ul{list-style:none;margin:0;padding:0}.scinj li{padding:3px 0 3px 12px}
+.scinj-n{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.scinj-n b{font-weight:600;white-space:nowrap}
+.scinj-d{display:block;font-size:12.5px;color:var(--muted)}
+.scinj li.off .scinj-n{color:var(--muted)}.scinj li.off .scinj-n b{font-weight:400}
+.scinj-note{margin:8px 0 0;font-size:12px;line-height:1.35;color:var(--muted)}
 .tytwo{display:grid;grid-template-columns:7fr 5fr;gap:16px;margin:0 0 20px}
 .tdconfs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px}.tdconf h3{font:700 16px/1 var(--head);color:var(--muted);margin:0 0 6px}
 .tdstl{list-style:none;margin:0;padding:0}.tdstl li{display:flex;align-items:center;gap:8px;padding:5px 4px;border-top:1px solid var(--rule);font-size:14.5px}.tdstl li:first-child{border-top:0}.tdstl li.mem{background:color-mix(in srgb,var(--gold) 16%,transparent);border-radius:3px}
@@ -4841,10 +4853,37 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   }
   function tonightFoot(r){
     if (!MOD || !MOD.gameChance) return '<div class="scfoot"><span class="smn">'+esc(r[1] || '')+'</span></div>';
-    var gc = MOD.gameChance(r[3], r[2], r[0]), ph = gc.p, outs = gc.availH.items.length + gc.availA.items.length;
+    var gc = MOD.gameChance(r[3], r[2], r[0]), ph = gc.p, sides = outList(r, gc), outs = sides.reduce(function(n, s){ return n + s.counted.length + s.rest.length; }, 0);
     var tired = (gc.restH === 0 ? [r[3]] : []).concat(gc.restA === 0 ? [r[2]] : []);
     return '<div class="scfoot"><div class="scprob" title="'+esc(NAMES[r[2]])+' '+Math.round(100*(1-ph))+'%, '+esc(NAMES[r[3]])+' '+Math.round(100*ph)+'%"><span class="pa" style="width:'+(100*(1-ph)).toFixed(1)+'%;background:'+tcol(r[2])+'"></span><span class="pb" style="width:'+(100*ph).toFixed(1)+'%;background:'+tcol(r[3])+'"></span></div>'+
-      '<div class="scmeta"><span>'+esc(r[1] || '')+'</span><span>'+esc(r[2])+' '+Math.round(100*(1-ph))+'% \u00B7 '+esc(r[3])+' '+Math.round(100*ph)+'%</span>'+(tired.length ? '<span title="Second night of a back-to-back">'+tired.map(esc).join(', ')+' B2B</span>' : '')+(outs ? '<span>'+outs+' listed out</span>' : '')+'</div></div>';
+      '<div class="scmeta"><span>'+esc(r[1] || '')+'</span><span>'+esc(r[2])+' '+Math.round(100*(1-ph))+'% \u00B7 '+esc(r[3])+' '+Math.round(100*ph)+'%</span>'+(tired.length ? '<span title="Second night of a back-to-back">'+tired.map(esc).join(', ')+' B2B</span>' : '')+(outs ? '<button type="button" class="scout" aria-expanded="false" aria-controls="scinj-'+r[13]+'" title="Show who is on the injury report">'+outs+' listed out</button>' : '')+'</div>'+(outs ? injHtml(r, sides) : '')+'</div>';
+  }
+  /* everyone on the injury report for a coming game, away side first. Each side lists the players the win chance counts (the model's
+     order, costliest first), then the rest of that team's listings, which it does not count: due back by the day of the game, or too
+     little floor time to be rated. A listing whose return date falls before the game is left out. The card's count is the names shown. */
+  function outList(r, gc){
+    var INJ = (MOD && MOD.injuries) || {};
+    return [[r[2], gc.availA], [r[3], gc.availH]].map(function(s){
+      var rows = (INJ[s[0]] || []).filter(function(x){ return !(/^\d{4}-\d{2}-\d{2}$/.test(x[4] || '') && x[4] < r[0]); }), byId = {}, seen = {};
+      rows.forEach(function(x){ byId[x[0]] = x; });
+      var counted = s[1].items.filter(function(it){ return byId[it.pid]; }).map(function(it){ seen[it.pid] = 1; return byId[it.pid]; });
+      return {team:s[0], counted:counted, rest:rows.filter(function(x){ return !seen[x[0]]; })};
+    });
+  }
+  /* the list the count opens: for each player the designation (Out, Day-To-Day...), the injury and the return date as ESPN gives them */
+  function injHtml(r, sides){
+    var grey = false, row = function(x, off){
+      if (off) grey = true;
+      return '<li'+(off ? ' class="off"' : '')+'><span class="scinj-n"><span data-pid="'+x[0]+'" role="link" tabindex="0" title="Open this player\u2019s shot chart">'+esc(x[1])+'</span><b>'+esc(x[2] || 'Listed')+'</b></span>'+
+        '<span class="scinj-d">'+[x[3] ? esc(x[3]) : '', x[4] ? 'back '+esc(LIB.fmtDay(x[4])) : ''].filter(Boolean).join(' \u00B7 ')+'</span></li>';
+    };
+    var html = sides.map(function(s){
+      var n = s.counted.length + s.rest.length;
+      return '<div class="scinj-t"><i class="scbar" style="background:'+tcol(s.team)+'"></i><span>'+esc(NAMES[s.team] || s.team)+'</span>'+(n ? '' : '<span class="scinj-0">no one listed</span>')+'</div>'+
+        (n ? '<ul>'+s.counted.map(function(x){ return row(x, false); }).join('')+s.rest.map(function(x){ return row(x, true); }).join('')+'</ul>' : '');
+    }).join('');
+    return '<div class="scinj" id="scinj-'+r[13]+'" role="group" aria-label="Injury report, '+esc(NAMES[r[2]] || r[2])+' at '+esc(NAMES[r[3]] || r[3])+'" hidden>'+html+
+      (grey ? '<p class="scinj-note">Names in grey do not move the win chance: the player is due back by this game, or has played too little to be rated.</p>' : '')+'</div>';
   }
   function standingsHtml(){
     var conf = {East:[], West:[]};
@@ -4925,6 +4964,11 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     if (ph) ph.addEventListener('error', function(){ var band = ph.parentNode; if (band){ band.classList.remove('has-photo'); band.removeChild(ph); } });
   }
   el('view-today').addEventListener('click', function(e){
+    var ob = e.target.closest ? e.target.closest('.scout') : null;
+    if (ob){ var box = el(ob.getAttribute('aria-controls')), open = ob.getAttribute('aria-expanded') !== 'true', strip = ob.closest('.scstrip');
+      ob.setAttribute('aria-expanded', open ? 'true' : 'false'); if (box) box.hidden = !open;
+      if (strip) strip.classList.toggle('hasopen', !!strip.querySelector('.scout[aria-expanded="true"]'));   /* the other cards in the row keep their own height */
+      return; }
     var p = e.target.closest ? e.target.closest('[data-pid]') : null; if (p && window.NBA_APP){ window.NBA_APP.openPlayer(+p.getAttribute('data-pid')); return; }
     var tm = e.target.closest ? e.target.closest('[data-team]') : null; if (tm && window.NBA_TEAMS && window.NBA_TEAMS.openDefense){ window.NBA_TEAMS.openDefense(tm.getAttribute('data-team')); }
   });
