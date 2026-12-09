@@ -144,6 +144,23 @@ Still done by hand, once, when a season has ended. None of it stops the page fro
 
 If mid November comes and the source shows no new season, the About tab says so and the page stays on the last one.
 
+## When the league changes
+
+The teams are the 30 in `DIVS` in `nba_build.py`, with their divisions. A game against any other code is left out everywhere, which
+is how All-Star and exhibition sides are dropped (EAST, WEST, STARS and the like: at most three rows a season in 25 seasons of
+schedules). So a new or renamed team would lose its games quietly, and every other team's record would be wrong. The build guards
+against that: a code outside `DIVS` with ten or more regular-season games in a schedule file is reported (`league_report`), and
+`check_build.py` then refuses the page and says what to do. The site stays on the last good build until someone decides:
+
+- a new team: add its code to a division in `DIVS` (the page's standings, play-in seeds and "of 30" wording assume 15 teams a
+  conference and will want a look);
+- a franchise that changed its code: add the old code to `OLD_CODES`, which keeps its history under today's code.
+
+The number of games in a finished season is read from its schedule file, not assumed to be 1,230: a finished season must have as
+many games in the box scores as its schedule has finished (the Cup final apart). The seasons on file run from 990 (2011-12) to
+1,230, with 1,189 when there were 29 teams, so a shortened season or an expansion does not stop the publish; `check_build.py`
+prints a note when the count is unusual, and still fails when the box scores are missing games the schedule has.
+
 ## The award models and their track record
 
 `awards_models.py` holds the award models in Python. With `--history`, the build runs them on every finished season

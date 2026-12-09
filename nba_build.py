@@ -30,6 +30,10 @@ CV = 5.25 + math.sqrt(23.75**2 - 22**2)
 
 # franchise codes that changed: the data is kept under today's code, with a note on the page
 OLD_CODES = {'NJ': 'BKN', 'SEA': 'OKC', 'NOH': 'NO', 'NOK': 'NO'}
+# The teams are the ones in DIVS. A game against any other code is left out everywhere, which is how the All-Star and exhibition sides
+# are dropped (EAST, WEST, STARS...: at most three rows a season in 25 seasons of schedules). A code with this many regular-season
+# games is not one of those: it is a team the build does not know, new or renamed, and its games must not be dropped quietly.
+NEW_TEAM_GAMES = 10
 def readp(path, columns=None):
     """pandas.read_parquet, then every team-abbreviation column is mapped to today's franchise codes."""
     d = pd.read_parquet(path, columns=columns)
@@ -114,6 +118,24 @@ def cup_game_id(raw, y):
         return int(r.id.iloc[0]) if len(r) else None
     except Exception as e:
         print('cup lookup failed for', y, e, file=sys.stderr); return None
+
+# ----------------------------------------------------------------------------- what the schedule says about the league
+def league_report(raw, seasons, cups):
+    """For check_build.py, from each season's schedule file. expected: the regular-season games finished between known teams, the Cup
+    final apart, which is the number the box scores must reach in a finished season (1,230 in a full 30-team season, but 990 in
+    2011-12 and 1,189 when there were 29 teams, so it is read and not assumed). unknown: {code: {season: games}} for any code outside
+    DIVS that plays a real schedule (NEW_TEAM_GAMES)."""
+    expected = {}; unknown = {}
+    for y in seasons:
+        s = readp(fetch(raw, 'sched', y), columns=['id', 'season_type', 'status_type_completed', 'home_abbreviation', 'away_abbreviation'])
+        s = s[s.season_type == 2]
+        for code, n in pd.concat([s.home_abbreviation, s.away_abbreviation]).value_counts().items():
+            if code not in STD and n >= NEW_TEAM_GAMES: unknown.setdefault(str(code), {})[str(y)] = int(n)
+        done = s[s.home_abbreviation.isin(STD) & s.away_abbreviation.isin(STD) & (s.status_type_completed == True)]
+        expected[str(y)] = int((done.id.astype('int64') != int(cups[y])).sum()) if cups.get(y) else len(done)
+    for code, by in unknown.items():
+        print(f"::error::team code {code} plays {max(by.values())} regular-season games ({', '.join(sorted(by))}) but is not in DIVS in nba_build.py, so its games are being left out. Add it to DIVS (a new team) or to OLD_CODES (a franchise that changed its code).")
+    return {'expected': expected, 'unknown': unknown, 'teams': len(STD)}
 
 # ----------------------------------------------------------------------------- which season is in progress
 def season_ready(raw, y, refresh=True):
@@ -1149,6 +1171,7 @@ def main():
         print(f'shots {k}: {sb["shots"]["n"]:,} shots to {os.path.basename(path)} ({sb["shots"]["bytes"]/1e6:.2f} MB)', file=sys.stderr)
     shot['tcolors'] = leaders.get('tcolors') or {}   # also in the shot block, so the page can theme itself from the favorite team before the charts read the palette
     print(f"best seasons by the MVP formula: {len(shot['best'])} players; career arcs: {sum(len(v) for v in shot['arc'].values())} player-seasons", file=sys.stderr)
+    leaders['league'] = league_report(a.raw, SEASONS, {y: cup_game_id(a.raw, y) for y in SEASONS})
     leaders['warnings'] = []   # shown on the About tab; check_build.py refuses to publish over one (the injury feed apart)
     leaders['notes'] = []      # shown beside them, and never a reason not to publish
     if getattr(a, 'no_injuries', False): leaders['injuries'] = {}; leaders['injuryNote'] = 'injury report skipped (--no-injuries)'

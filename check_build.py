@@ -36,13 +36,21 @@ for k, s in seasons.items():
             except Exception as e: problems.append(f'{k}: deferred shot file unreadable ({e})')
     if sum(p[2] + p[3] for p in s['pl']) != n: problems.append(f'{k}: player shot counts do not add up')
     if k != leaders['key'] and n < 150000: problems.append(f'{k}: only {n} shots, which looks incomplete')
+# The league as the schedule files describe it (league_report in nba_build.py). A finished season must have as many games in the box
+# scores as its schedule has finished: 1,230 in a full 30-team season, but that is read from the schedule and not assumed, so an
+# expansion or a shortened season does not stop the publish. A page built before this existed has no report and is held to 1,230.
+league = leaders.get('league') or {}; expected = league.get('expected') or {}; n_teams = league.get('teams', 30)
 for k in leaders['hist']:
-    if leaders['hist'][k]['games'] != 1230: problems.append(f'{k}: {leaders["hist"][k]["games"]} games instead of 1230')
+    want = expected.get(k, 1230)
+    if leaders['hist'][k]['games'] != want: problems.append(f'{k}: {leaders["hist"][k]["games"]} games in the box scores, but the schedule has {want} finished')
+    elif want != 1230: print(f'note: {k} has {want} regular-season games, not the usual 1,230 (a shortened season, or a league of a different size)')
+for code, by in (league.get('unknown') or {}).items():
+    problems.append(f"team code {code} plays {max(by.values())} regular-season games ({', '.join(sorted(by))}) but is not in DIVS in nba_build.py, so its games are being left out of every table. Add it to DIVS (a new team) or to OLD_CODES (a franchise that changed its code)")
 tg = leaders.get('tgames', {})
 if sorted(tg) != sorted(seasons): problems.append('team game data is missing for some seasons')
 for k, t in tg.items():
     n = len(base64.b64decode(t['d'])) // 2 // t['w']
-    want = leaders['games'] if k == leaders['key'] else 1230
+    want = leaders['games'] if k == leaders['key'] else expected.get(k, 1230)
     if n != want: problems.append(f'{k}: {n} team-game rows instead of {want}')
 if not leaders.get('sched'): problems.append('no scores or schedule')
 if leaders.get('sched') and any(len(r) != 15 for r in leaders['sched']): problems.append('scores table rows have the wrong shape (nba_build.py and template.html are out of step)')
@@ -96,9 +104,9 @@ if not sn or not sn.get('dates'): problems.append('the award tracker (snapshots)
 elif any(len(v) != len(sn['dates']) for v in sn['awards'].values()): problems.append('the award tracker has a different number of days per award')
 if cur:
     if cur.get('gx') and len(base64.b64decode(cur['gx'])) // 2 != len(base64.b64decode(cur['d'])) // 2: problems.append('game tags are not aligned with the shots')
-    if len(cur.get('off', {})) < 30: problems.append('team offense shot zones are missing')
+    if len(cur.get('off', {})) < n_teams: problems.append('team offense shot zones are missing')
 if not leaders.get('race', {}).get('dates'): problems.append('no MVP race data')
-if len(leaders.get('tcolors', {})) < 30: print('note: team colors are missing for some teams, so the highlighted team will use the default color there')
+if len(leaders.get('tcolors', {})) < n_teams: print('note: team colors are missing for some teams, so the highlighted team will use the default color there')
 arch = shot.get('archive') or {}
 import os
 for k, m in arch.items():
