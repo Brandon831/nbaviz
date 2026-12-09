@@ -13,6 +13,10 @@ concurrency:
   group: check-${{ github.event.pull_request.number }}
   cancel-in-progress: true     # a new push to the pull request replaces the run still going
 
+env:
+  # where nba_build.py finds our own copy of a finished season's source file when the source cannot supply it (see backup.yml)
+  NBA_RAW_BACKUP: https://github.com/${{ github.repository }}/releases/download/raw-data
+
 jobs:
   check:
     runs-on: ubuntu-latest

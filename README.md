@@ -161,6 +161,29 @@ many games in the box scores as its schedule has finished (the Cup final apart).
 1,230, with 1,189 when there were 29 teams, so a shortened season or an expansion does not stop the publish; `check_build.py`
 prints a note when the count is unusual, and still fails when the box scores are missing games the schedule has.
 
+## The data source, and what happens when it fails
+
+Everything comes from one place: the sportsdataverse project's GitHub releases, which republish ESPN's play-by-play, box scores and
+schedules. The build is written to keep going when that source has trouble, and to say so when it does:
+
+- **A download that fails** is asked for three times. A stalled connection gives up after two minutes and is asked for again.
+- **The season in progress**: if its files cannot be refreshed, the build uses the copies from the last run and rebuilds the same
+  page, with a warning in the run's log. (A 404 is different: the file is gone, not late, and the run fails.)
+- **The source stops publishing**: when five or more regular-season games scheduled at least two days before the build are missing,
+  the Today tab and the About tab say that the source has published nothing since the last game day on file, and the run's log
+  carries a warning. The page keeps publishing; it catches up when the source does. A few missing games are not reported, because
+  a postponement looks the same.
+- **The page itself stops being rebuilt** (the workflow disabled or failing): the Today tab says, as the reader looks, that the
+  page was last rebuilt so many days ago, from two days on. The About tab already did.
+- **The source removes old seasons**: `backup_raw.py`, run by `.github/workflows/backup.yml` on the 3rd of each month, keeps the
+  three source files of every finished season in a release of this repository (tag `raw-data`, 72 files and about 450 MB today;
+  it only adds files). When the source cannot supply a finished season's file, `fetch` in `nba_build.py` takes it from there.
+  The season in progress is not copied: its files change daily and the source is the only place they come from.
+
+Not covered: if the source stopped for good, the season in progress would have nowhere to come from. The files are built from
+ESPN's public pages, so reading ESPN directly is possible, but that is a rewrite of the download step and not something the build
+does today.
+
 ## The award models and their track record
 
 `awards_models.py` holds the award models in Python. With `--history`, the build runs them on every finished season
@@ -519,7 +542,8 @@ fit_gamemodel.py      fits the win-chance model (blend, home court, rest, spread
 bootstrap.py          the seasons bootstrap and ADOPT/SMALL/NOISE verdict used by the three fitting scripts
 check_injuries.py     compares the logged injury reports with who actually dressed and measures the status weights (run after 60 days of logs)
 logs/injuries/        one JSON per day of ESPN's injury report, written by the build and committed by the workflow
+backup_raw.py         copies the finished seasons' source files into the raw-data release (run monthly by backup.yml)
 static/               awards.json, roster.json, defmodel.json, awardfit.json, gamemodel.json, votes.json and mast_photo_<TEAM>.webp cutouts (all read by the build or the refits)
-.github/workflows/    the daily GitHub Actions job
+.github/workflows/    update.yml: the daily build, checks and publish; check.yml: the same build and checks on every pull request, publishing nothing; backup.yml: the monthly copy of the source files
 requirements.txt      pandas, numpy, pyarrow
 ```

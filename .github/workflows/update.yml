@@ -24,6 +24,10 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
+env:
+  # where nba_build.py finds our own copy of a finished season's source file when the source cannot supply it (see backup.yml)
+  NBA_RAW_BACKUP: https://github.com/${{ github.repository }}/releases/download/raw-data
+
 jobs:
   build:
     runs-on: ubuntu-latest

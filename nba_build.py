@@ -7,7 +7,7 @@ Builds the NBA dashboard (one self-contained HTML file) from public ESPN data pu
 Raw files are downloaded into --raw the first time and re-downloaded for the current season on every run.
 Static inputs live in ./static (awards.json, defmodel.json, roster.json); the page layout lives in template.html.
 """
-import argparse, base64, datetime as dt, json, math, os, re, sys, urllib.error, urllib.request
+import argparse, base64, datetime as dt, json, math, os, re, socket, sys, time, urllib.error, urllib.request
 from fractions import Fraction
 import numpy as np, pandas as pd, pyarrow.parquet as pq
 
@@ -18,6 +18,10 @@ import numpy as np, pandas as pd, pyarrow.parquet as pq
 CURRENT = 2027
 SEASONS = list(range(CURRENT - 4, CURRENT + 1))
 RELEASES = 'https://github.com/sportsdataverse/sportsdataverse-data/releases/download'
+# Our own copy of the finished seasons' source files, kept as a release of this repository by backup_raw.py (.github/workflows/
+# backup.yml). fetch() turns to it when the source cannot supply a finished season's file. The workflows set NBA_RAW_BACKUP from the
+# repository they run in, so a fork uses its own copy.
+BACKUP = os.environ.get('NBA_RAW_BACKUP') or 'https://github.com/Brandon831/nbaviz/releases/download/raw-data'
 HERE = os.path.dirname(os.path.abspath(__file__))
 DIVS = {'Atlantic':['BOS','BKN','NY','PHI','TOR'],'Central':['CHI','CLE','DET','IND','MIL'],'Southeast':['ATL','CHA','MIA','ORL','WSH'],
         'Northwest':['DEN','MIN','OKC','POR','UTAH'],'Pacific':['GS','LAC','LAL','PHX','SAC'],'Southwest':['DAL','HOU','MEM','NO','SA']}
@@ -41,17 +45,41 @@ def readp(path, columns=None):
         if 'abbrev' in c and (d[c].dtype == object or pd.api.types.is_string_dtype(d[c])): d[c] = d[c].astype(object).replace(OLD_CODES)
     return d
 
+def download(url, local, backup=None, tries=3):
+    """Fetch url into local (whole, or not at all), asking up to `tries` times, then the backup address if one is given. A 404 is not
+    asked again. Raises the last error when nothing worked."""
+    err = None
+    for src in [url] + ([backup] if backup else []):
+        for i in range(tries):
+            try:
+                print('downloading', src, file=sys.stderr)
+                urllib.request.urlretrieve(src, local + '.tmp'); os.replace(local + '.tmp', local)
+                if src != url: print(f'::warning::{os.path.basename(local)} came from the backup copy, because the source did not supply it ({err})')
+                return local
+            except Exception as e:
+                err = e
+                if isinstance(e, urllib.error.HTTPError) and e.code == 404: break
+                if i + 1 < tries: time.sleep(3 * (i + 1))
+    if os.path.exists(local + '.tmp'): os.remove(local + '.tmp')
+    raise err
+
 _REFRESHED = set()   # files downloaded afresh in this run
 def fetch(raw, kind, y, refresh=False):
+    """The local path of one source file, downloading it if it is not in raw/ (or again, with refresh, for the season in progress).
+    A finished season's file that the source cannot supply comes from our backup copy. A refresh that fails keeps the copy from the
+    last run and says so: the page is then rebuilt on yesterday's data, which the stale-source note on the page reports if it lasts."""
     name = {'pbp': f'play_by_play_{y}.parquet', 'box': f'player_box_{y}.parquet', 'sched': f'nba_schedule_{y}.parquet'}[kind]
     tag = {'pbp': 'espn_nba_pbp', 'box': 'espn_nba_player_boxscores', 'sched': 'espn_nba_schedules'}[kind]
     local = os.path.join(raw, f'{kind}{y}.parquet')
-    if (refresh and local not in _REFRESHED) or not os.path.exists(local):
+    have = os.path.exists(local)
+    if (refresh and local not in _REFRESHED) or not have:
         os.makedirs(raw, exist_ok=True)
-        url = f'{RELEASES}/{tag}/{name}'
-        print('downloading', url, file=sys.stderr)
-        urllib.request.urlretrieve(url, local + '.tmp'); os.replace(local + '.tmp', local)
-        _REFRESHED.add(local)
+        try:
+            download(f'{RELEASES}/{tag}/{name}', local, backup=None if refresh else f'{BACKUP}/{kind}{y}.parquet')
+            _REFRESHED.add(local)
+        except Exception as e:
+            if not (refresh and have) or (isinstance(e, urllib.error.HTTPError) and e.code == 404): raise
+            print(f'::warning::could not refresh {name} ({e}); using the copy from the last run')
     return local
 
 # ----------------------------------------------------------------------------- zones (must match template.html exactly)
@@ -118,6 +146,15 @@ def cup_game_id(raw, y):
         return int(r.id.iloc[0]) if len(r) else None
     except Exception as e:
         print('cup lookup failed for', y, e, file=sys.stderr); return None
+
+# ----------------------------------------------------------------------------- is the source keeping up
+def source_lag(remaining, built_at, days=2, games=5):
+    """Regular-season games scheduled at least `days` before this build that the source has not published: {'games', 'from', 'to'},
+    or None. `remaining` lists the games still to play after the last one on file, so an old postponement is not counted; fewer than
+    `games` can be fresh postponements, more means the source has stopped. In the off-season there are none."""
+    cut = (dt.datetime.strptime(built_at[:10], '%Y-%m-%d') - dt.timedelta(days=days)).strftime('%Y-%m-%d')
+    late = sorted(g[0] for g in remaining or [] if g[0] <= cut)
+    return {'games': len(late), 'from': late[0], 'to': late[-1]} if len(late) >= games else None
 
 # ----------------------------------------------------------------------------- what the schedule says about the league
 def league_report(raw, seasons, cups):
@@ -1129,6 +1166,7 @@ def main():
     global CURRENT, SEASONS, BUILT_AT, ARGS
     ARGS = a
     BUILT_AT = a.built_at or dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    socket.setdefaulttimeout(120)   # a download that stalls gives up and is asked for again, instead of holding the job until it is cancelled
     next_why = ''
     if a.current: CURRENT = a.current
     else: CURRENT, next_why = current_season(a.raw, CURRENT, refresh=not a.no_refresh)
@@ -1214,6 +1252,12 @@ def main():
         last_fin = str(CURRENT - 1)
         # a reminder, not a reason to stop publishing: the season now rolls over by itself, and must not wait for this file
         if dt.date.today().month >= 7 and last_fin not in awards: leaders['notes'].append('static/awards.json has no entries for %d-%s yet: add that season\u2019s winners with add_awards.py so badges and the scorecard stay current.' % (CURRENT - 2, last_fin[2:]))
+        lag = source_lag(leaders.get('remaining'), BUILT_AT)
+        if lag:
+            day = lambda s: dt.datetime.strptime(s, '%Y-%m-%d').strftime('%b %-d')
+            leaders['sourceLag'] = dict(lag, asof=leaders['asof'])
+            msg = 'The data source has published nothing since the games of %s: %d games scheduled from %s to %s are missing here. This page will catch up when the source does.' % (day(leaders['asof']), lag['games'], day(lag['from']), day(lag['to']))
+            leaders['notes'].append(msg); print('::warning::' + msg)
         # the season after this one should be under way by mid November; say so when the source has nothing to show for it
         if not a.current and dt.date.today() >= dt.date(CURRENT, 11, 10) and next_why:
             leaders['notes'].append('No %d-%s season has started as far as the data source shows (%s), so this page still shows %d-%s.' % (CURRENT, str(CURRENT + 1)[2:], next_why, CURRENT - 1, str(CURRENT)[2:]))

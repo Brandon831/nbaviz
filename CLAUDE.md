@@ -13,6 +13,9 @@ GitHub Pages from `docs/`. Read `README.md` first for the full picture; this fil
   `defmodel.json`, `awardfit.json`, `gamemodel.json`, `roster.json`, `mast_photo_<TEAM>.webp`.
 - `.github/workflows/update.yml` builds and deploys four times a day and on every push to `main`. It runs the four checks below on
   the page it built and publishes only if all four pass; a failed run leaves the site on the last good build.
+  `check.yml` runs the same build and checks on every pull request and publishes nothing; keep the two in step.
+  `backup.yml` runs `backup_raw.py` monthly: a copy of the finished seasons' source files in the `raw-data` release, which
+  `fetch` in `nba_build.py` falls back to when the source cannot supply one.
 - `raw/`, `docs/`, `node_modules/` and `__pycache__/` are build output and are listed in `.gitignore`.
 
 ## The commands

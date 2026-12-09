@@ -5072,6 +5072,15 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
       (sim ? '<div class="tyodds"><div class="tystack" title="Top six '+pct(sim.top6)+', play-in '+pct(sim.playin)+', out '+pct(sim.out)+'"><span class="o1" style="width:'+(100*sim.top6).toFixed(1)+'%"></span><span class="o2" style="width:'+(100*sim.playin).toFixed(1)+'%"></span><span class="o3" style="width:'+(100*sim.out).toFixed(1)+'%"></span></div><div class="tykey"><span><i class="o1"></i>top six <b>'+pct(sim.top6)+'</b></span><span><i class="o2"></i>play-in <b>'+pct(sim.playin)+'</b></span><span><i class="o3"></i>out <b>'+pct(sim.out)+'</b></span><span class="tywins">projected <b>'+sim.exp.toFixed(0)+'</b> wins <span class="smn">('+sim.p10+'\u2013'+sim.p90+')</span></span>'+(trend !== null ? '<span class="tytrend '+(trend >= 0 ? 'up' : 'down')+'">'+(trend >= 0 ? '\u25B2' : '\u25BC')+' '+Math.abs(trend).toFixed(1)+' <span class="smn">rating this week</span></span>' : '')+'</div></div>' : '')+nx;
   }
   function ordinal(n){ var s = ['th','st','nd','rd'], v = n % 100; return n + (s[(v-20)%10] || s[v] || s[0]); }
+  /* when the page is behind, say so at the top of the front page. Two ways it can be: the page itself has not been rebuilt for more
+     than two days (worked out as the reader looks, because a page that is not being rebuilt cannot say so itself), or it is rebuilt
+     daily but the data source has stopped publishing (L.sourceLag, from the build: games scheduled since the last one on file) */
+  function behindHtml(){
+    var built = L.builtAt, days = built ? Math.floor((Date.now() - Date.parse(built)) / 86400000) : 0, lag = L.sourceLag, msg = '';
+    if (days >= 2) msg = 'This page was last rebuilt '+days+' days ago, so anything played since is missing. The daily update may have stopped: see the About tab.';
+    else if (lag) msg = 'The data source has published nothing since the games of '+LIB.fmtDay(lag.asof)+': '+lag.games+' game'+(lag.games === 1 ? '' : 's')+' scheduled since then '+(lag.games === 1 ? 'is' : 'are')+' missing here. This page will catch up when the source does.';
+    return msg ? '<div class="banner" role="status">'+esc(msg)+'</div>' : '';
+  }
   /* the night's top scorer, from every line of that day's box scores: most points, then fewer minutes (the build's rule for a game's top
      scorer); anyone else on the same points is named as well. A game without a box score puts forward the top scorer on its schedule row. */
   function topScorer(games){
@@ -5106,7 +5115,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     var lastGames = done.filter(function(r){ return r[0] === lastDay; }), nextGames = rows.filter(function(r){ return r[4] === 0 && r[0] === nextDay; });
     var built = (L.builtAt || '').slice(0, 10);
     el('view-today').innerHTML =
-      '<div class="tyhero"><h1>Today</h1><p class="lede">'+esc(dayLabel(built || L.asof))+'. Data through '+esc(dayLabel(L.asof))+': '+L.games+' games.</p></div>'+
+      '<div class="tyhero"><h1>Today</h1><p class="lede">'+esc(dayLabel(built || L.asof))+'. Data through '+esc(dayLabel(L.asof))+': '+L.games+' games.</p></div>'+behindHtml()+
       '<section class="tyblock"><div class="tyhd"><h2>'+(lastDay ? esc(dayLabel(lastDay)) : 'Latest results')+'</h2><a href="#scores">All scores</a></div>'+topHtml(lastGames)+'<div class="scstrip">'+lastGames.map(scoreCard).join('')+'</div></section>'+
       '<section class="tyblock"><div class="tyhd"><h2>'+(nextDay ? 'Next: '+esc(dayLabel(nextDay)) : 'Next games')+'</h2><a href="#projections">Projections</a></div>'+(nextGames.length ? '<div class="scstrip">'+nextGames.map(scoreCard).join('')+'</div>' : '<p class="smn">No games scheduled.</p>')+'<p class="smn tynote">Bars are each side\u2019s win chance from the ratings, rest and the injury report in this build.</p></section>'+
       '<div class="tytwo">'+
