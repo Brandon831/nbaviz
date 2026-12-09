@@ -1,4 +1,4 @@
-// Renders the shot chart with the page's own code in jsdom + @napi-rs/canvas, saves court.png in the system's temporary folder, and fails if any canvas path command carries NaN (which the browser silently skips). npm install --no-package-lock (once), then node render_test.js docs/index.html
+// Renders the shot chart with the page's own code in jsdom + @napi-rs/canvas, saves court.png in the system's temporary folder, and fails if any canvas path command carries NaN (which the browser silently skips). npm ci (once), then node render_test.js docs/index.html
 // renders the shot chart with the page's own code (jsdom + a real canvas) and saves a PNG
 const { JSDOM, VirtualConsole } = require('jsdom'); const fs = require('fs'); const { createCanvas } = require('@napi-rs/canvas');
 const html = fs.readFileSync(process.argv[2], 'utf8'); const vc = new VirtualConsole(); vc.on('jsdomError', e => console.log('jsdomError', e && e.message)); vc.on('warn', ()=>{});

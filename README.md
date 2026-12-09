@@ -127,15 +127,63 @@ A few things are files you edit yourself:
 
 ## Rolling over to a new season
 
-When a new season starts and the source publishes its files, run with the new year:
+Nothing has to be done: the build finds the season in progress from the data. `CURRENT` in `nba_build.py` is only the earliest it
+can be and never needs editing. From September of the year a season ends, every build asks the source for the next season's three
+files and moves on to it once each holds a regular-season game (the schedule a finished one, the box scores and the play-by-play
+one each): the morning after opening night. Until then the page stays on the season before. The five most recent seasons are built,
+the oldest of them moves to the archive files, and season labels in the page follow the data. `--current 2028` overrides what the
+build finds. Tried on copies of 2026-27 cut off after opening night (3 games) and after its third day: both pages pass the four
+checks, and team colors come from the schedule for the teams that have not played yet.
 
-```
-python nba_build.py --current 2028 --history 2003
-```
+Still done by hand, once, when a season has ended. None of it stops the page from updating:
 
-In the workflow file, add `--current 2028` to the build command. The five most recent seasons are built, and
-season labels in the page follow the data. Also update `static/awards.json` with the finished season's awards,
-and refresh `static/roster.json`.
+- `static/awards.json`: the finished season's awards (`python add_awards.py 2027 winners.json`). From July the About tab says so
+  when they are missing; that is a reminder and no longer holds back the publish.
+- `static/votes.json`: its award voting (`python add_votes.py 2027 awards_2027.html`).
+- `static/roster.json`, and a refit of the models at most once.
+
+If mid November comes and the source shows no new season, the About tab says so and the page stays on the last one.
+
+## When the league changes
+
+The teams are the 30 in `DIVS` in `nba_build.py`, with their divisions. A game against any other code is left out everywhere, which
+is how All-Star and exhibition sides are dropped (EAST, WEST, STARS and the like: at most three rows a season in 25 seasons of
+schedules). So a new or renamed team would lose its games quietly, and every other team's record would be wrong. The build guards
+against that: a code outside `DIVS` with ten or more regular-season games in a schedule file is reported (`league_report`), and
+`check_build.py` then refuses the page and says what to do. The site stays on the last good build until someone decides:
+
+- a new team: add its code to a division in `DIVS` (the page's standings, play-in seeds and "of 30" wording assume 15 teams a
+  conference and will want a look);
+- a franchise that changed its code: add the old code to `OLD_CODES`, which keeps its history under today's code, and an entry
+  to `ERAS`, so that its past seasons show the old name, colors and logo.
+
+The number of games in a finished season is read from its schedule file, not assumed to be 1,230: a finished season must have as
+many games in the box scores as its schedule has finished (the Cup final apart). The seasons on file run from 990 (2011-12) to
+1,230, with 1,189 when there were 29 teams, so a shortened season or an expansion does not stop the publish; `check_build.py`
+prints a note when the count is unusual, and still fails when the box scores are missing games the schedule has.
+
+## The data source, and what happens when it fails
+
+Everything comes from one place: the sportsdataverse project's GitHub releases, which republish ESPN's play-by-play, box scores and
+schedules. The build is written to keep going when that source has trouble, and to say so when it does:
+
+- **A download that fails** is asked for three times. A stalled connection gives up after two minutes and is asked for again.
+- **The season in progress**: if its files cannot be refreshed, the build uses the copies from the last run and rebuilds the same
+  page, with a warning in the run's log. (A 404 is different: the file is gone, not late, and the run fails.)
+- **The source stops publishing**: when five or more regular-season games scheduled at least two days before the build are missing,
+  the Today tab and the About tab say that the source has published nothing since the last game day on file, and which days'
+  games are missing, and the run's log carries a warning. The page keeps publishing; it catches up when the source does. A few missing games are not reported, because
+  a postponement looks the same.
+- **The page itself stops being rebuilt** (the workflow disabled or failing): the Today tab says, as the reader looks, that the
+  page was last rebuilt so many days ago, from two days on. The About tab already did.
+- **The source removes old seasons**: `backup_raw.py`, run by `.github/workflows/backup.yml` on the 3rd of each month, keeps the
+  three source files of every finished season in a release of this repository (tag `raw-data`, 72 files and about 450 MB today;
+  it only adds files). When the source cannot supply a finished season's file, `fetch` in `nba_build.py` takes it from there.
+  The season in progress is not copied: its files change daily and the source is the only place they come from.
+
+Not covered: if the source stopped for good, the season in progress would have nowhere to come from. The files are built from
+ESPN's public pages, so reading ESPN directly is possible, but that is a rewrite of the download step and not something the build
+does today.
 
 ## The award models and their track record
 
@@ -380,6 +428,25 @@ again. The archived seasons carry each franchise under its current code, so a pa
 logos as data URIs instead, because a chart saved as an image cannot fetch anything; the saved image therefore carries them. On a
 phone the standings and recent-results tables give up some cell padding so they still fit with logos.
 
+**Franchises as they were.** The data keeps every franchise under today's code (`OLD_CODES` in `nba_build.py`), so Seattle's
+2007-08 is filed under OKC. The three places that can show a past season (Team Stats with its defense chart, Player Stats, Shot
+Charts) now show the franchise as it was then: Seattle SuperSonics through 2007-08, New Jersey Nets through 2011-12, New Orleans
+Hornets through 2012-13 (New Orleans/Oklahoma City in 2005-06 and 2006-07), Charlotte Bobcats from 2004-05 through 2013-14 (there
+was no Charlotte team in the two seasons before). The old name, the old code (SEA, NJ, NOH, NOK), the old colors on the bands, the
+chart marks and the Player Stats dots, and the old logo where ESPN still serves one, which it does for the SuperSonics and the
+Bobcats (a 110 px image from its older logo set). For the Nets and the Hornets ESPN's older paths return today's logos, so those
+teams get their old code on their old color, the size a logo would be; the letters are drawn by CSS, so a downloaded table or a
+screen reader gets the code once, from the words beside the mark. Team menus on those tabs are renamed and re-sorted with the
+season, badges name the team by its old code, and the jump from a past season's chart to the defense chart lands on that season.
+`ERAS` in `nba_build.py` is the table (the build passes it to the page as `eras`); `UI.era(team, season)` reads it. `UI.logo`
+takes the season in its options (`{season: ...}`); `UI.tones`, `UI.watermark`, `UI.band` and `UI.logoFetch` take it as their last
+argument. Colors are ESPN's for those seasons, except the SuperSonics' green and gold and the Nets' navy and red, which are set by
+hand because ESPN's are wrong or lack a second color. Player photos are ESPN's current ones: it has none from the period.
+
+An old team is only ever how a past season looks. The favorite-team menu, and everything about the current season, lists today's
+30 teams (`LIB.teamList`) and nothing else, and a favorite kept in the browser that is not one of today's teams (an old code, a
+typo) falls back to Memphis when the page loads.
+
 **Who is out, on Today.** Each coming game's card counts the players on the two teams' injury reports ("9 listed out"). The count is a
 button that opens the list inside the card: for each side, the players with their designation (Out, Day-To-Day, Suspension), the
 injury and the return date as ESPN gives them; a side with nobody listed says so. The players the win chance counts come first, in the
@@ -429,7 +496,7 @@ Actions tab. A run with no new data rebuilds the same page, which costs a couple
 ## Working on it locally (Claude Code or by hand)
 
 Clone the repository, drop in the package files, install the Python requirements (plus `scikit-learn` for the refit scripts) and
-`npm install --no-package-lock` for the JavaScript tests (`package.json` lists jsdom and @napi-rs/canvas), then build and check:
+`npm ci` for the JavaScript tests (jsdom and @napi-rs/canvas, at the versions in `package-lock.json`), then build and check:
 
     python nba_build.py --raw raw --out docs/index.html --history 2003
     python check_build.py docs/index.html && python check_models.py docs/index.html && node smoke_test.js docs/index.html && node render_test.js docs/index.html
@@ -437,7 +504,16 @@ Clone the repository, drop in the package files, install the Python requirements
 The workflow runs the same four checks on the page it has just built, and publishes only if all four pass: `check_build.py`
 straight after the build, the other three (which need node and the two packages) after the day's injury report has been kept, so a
 failure in them costs the publish and nothing else. A failed run leaves the site on the last good build and shows in the Actions
-tab. Because a publish now depends on them, `package.json` holds both test packages to a major version.
+tab. `.github/workflows/check.yml` runs the same build and the same four checks on every pull request, so a change is tested
+before it is merged; it publishes nothing and its token can only read.
+
+**Pinned versions.** A publish depends on these tools, so none of them floats: `requirements.txt` names exact versions of the
+Python packages (the ones the GitHub runner was using when they were pinned, which were already newer than a day-old cloud session
+had), and `package-lock.json` those of the test tools and everything under them (`npm ci` installs exactly that and changes no
+tracked file). `.github/dependabot.yml` has Dependabot propose updates once a month as pull requests, one each for the Python
+packages, the test tools and the GitHub Actions the workflows use; the pull-request check tests each one, and nothing updates
+until you merge. The Actions stay on major-version tags (`@v4`), which follow fixes within a version; Dependabot proposes the move
+when GitHub publishes a new major one.
 
 **Looking at the page, and the verifier.** `page_shots.js` serves a built page over http, opens the tabs asked for, and saves them
 in slices with a count of errors thrown, failed requests, and whether the page is wider than the window: at a desk or phone width,
@@ -495,7 +571,9 @@ fit_gamemodel.py      fits the win-chance model (blend, home court, rest, spread
 bootstrap.py          the seasons bootstrap and ADOPT/SMALL/NOISE verdict used by the three fitting scripts
 check_injuries.py     compares the logged injury reports with who actually dressed and measures the status weights (run after 60 days of logs)
 logs/injuries/        one JSON per day of ESPN's injury report, written by the build and committed by the workflow
+backup_raw.py         copies the finished seasons' source files into the raw-data release (run monthly by backup.yml)
 static/               awards.json, roster.json, defmodel.json, awardfit.json, gamemodel.json, votes.json and mast_photo_<TEAM>.webp cutouts (all read by the build or the refits)
-.github/workflows/    the daily GitHub Actions job
-requirements.txt      pandas, numpy, pyarrow
+.github/workflows/    update.yml: the daily build, checks and publish; check.yml: the same build and checks on every pull request, publishing nothing; backup.yml: the monthly copy of the source files
+requirements.txt      the Python packages the build runs on, at exact versions (package.json and package-lock.json: the same for the test tools)
+.github/dependabot.yml proposes updates to those versions, and to the Actions the workflows use, as monthly pull requests
 ```

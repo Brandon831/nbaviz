@@ -24,6 +24,10 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
+env:
+  # where nba_build.py finds our own copy of a finished season's source file when the source cannot supply it (see backup.yml)
+  NBA_RAW_BACKUP: https://github.com/${{ github.repository }}/releases/download/raw-data
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -71,7 +75,7 @@ jobs:
         with:
           node-version: '22'
       - name: Install what the page tests need
-        run: npm install --no-audit --no-fund --no-package-lock
+        run: npm ci --no-audit --no-fund     # exactly the versions in package-lock.json
       - name: Check the page's award ladders against awards_models.py
         run: python check_models.py docs/index.html
       - name: Drive every tab and fail on a runtime error

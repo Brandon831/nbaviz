@@ -13,11 +13,14 @@ GitHub Pages from `docs/`. Read `README.md` first for the full picture; this fil
   `defmodel.json`, `awardfit.json`, `gamemodel.json`, `roster.json`, `mast_photo_<TEAM>.webp`.
 - `.github/workflows/update.yml` builds and deploys four times a day and on every push to `main`. It runs the four checks below on
   the page it built and publishes only if all four pass; a failed run leaves the site on the last good build.
+  `check.yml` runs the same build and checks on every pull request and publishes nothing; keep the two in step.
+  `backup.yml` runs `backup_raw.py` monthly: a copy of the finished seasons' source files in the `raw-data` release, which
+  `fetch` in `nba_build.py` falls back to when the source cannot supply one.
 - `raw/`, `docs/`, `node_modules/` and `__pycache__/` are build output and are listed in `.gitignore`.
 
 ## The commands
-    pip install -r requirements.txt            # pandas, numpy, pyarrow, scipy; refits also need scikit-learn
-    npm install --no-package-lock              # once: jsdom and @napi-rs/canvas, as package.json lists them
+    pip install -r requirements.txt            # pandas, numpy, pyarrow, scipy at exact versions; refits also need scikit-learn
+    npm ci                                     # once: jsdom and @napi-rs/canvas, at the versions in package-lock.json
     python nba_build.py --raw raw --out docs/index.html --history 2003
     python check_build.py docs/index.html       # data integrity, leftover markers, JS syntax, deferred shot files
     python check_models.py docs/index.html      # page JavaScript vs awards_models.py on 50 ladders (needs node)
@@ -57,6 +60,11 @@ Playwright, which a cloud session has.
   `template.html`: `UI.logo(team, px, opt)`, `UI.photo(pid, h, cls)`, `UI.band(el, pid, team, h)` for a band in a team's colors,
   `UI.watermark(team)` for the pale logo behind one. Each falls back when ESPN does not answer (color bar, lettered mark, no
   photo), so a new placement has to leave the page whole without its picture.
+- A past season shows a franchise as it was then (Seattle, New Jersey, the Hornets, the Bobcats): `ERAS` in `nba_build.py` is the
+  table, `UI.era(team, season)` reads it, and those helpers take the season (`UI.logo` in its options, the others as their last
+  argument). A view with a season menu passes its season; a view of the current season passes none. Two eras can share a code
+  (the Bobcats and today's Hornets are both CHA), so compare eras, not codes. The favorite-team menu lists today's teams only
+  (`LIB.teamList`).
 
 ## Working in a Claude Code cloud session (claude.ai/code)
 - `scripts/install_pkgs.sh` runs at session start and installs the Python and Node dependencies; `raw/` starts empty, so the first
@@ -81,10 +89,10 @@ Playwright, which a cloud session has.
 - Push a branch and open a pull request; merging to `main` triggers the deploy workflow.
 
 ## Once a season
-The current season is a year in the code, not the calendar: `CURRENT` in `nba_build.py`, or `--current`. When a new season's files
-are published, "Rolling over to a new season" in `README.md` has the steps (the year in the build and in the workflow's build
-command, the finished season's awards with `add_awards.py`, the roster). The finished season's award voting goes into
-`static/votes.json` with `add_votes.py`. Refit the models at most once.
+The season in progress is found from the data: `CURRENT` in `nba_build.py` is only the earliest it can be, and the build moves on
+to the next season the morning after its opening night (`current_season`; `--current` overrides). Nothing in the workflow changes.
+Still by hand when a season has ended: its awards with `add_awards.py`, its award voting into `static/votes.json` with
+`add_votes.py`, the roster, and a refit of the models at most once. "Rolling over to a new season" in `README.md` has the detail.
 
 ## Before committing
 Run the build and all four checks. If a check fails, fix the cause rather than the check. Keep `README.md` current when behavior changes.

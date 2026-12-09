@@ -1,0 +1,45 @@
+name: Keep a copy of the source files
+
+# Copies the finished seasons' source files into a release of this repository (tag raw-data), so the archived seasons can still be
+# rebuilt if the source removes them: nba_build.py falls back to that release when the source cannot supply a file. Once a month is
+# enough, because a finished season's files do not change and a new one finishes once a year. It only ever adds files.
+on:
+  schedule:
+    - cron: '23 9 3 * *'         # the 3rd of each month, 09:23 UTC
+  workflow_dispatch:             # or by hand from the Actions tab
+  push:                          # and once when this job itself changes, which is how the first copy gets made
+    branches: [main]
+    paths: ['.github/workflows/backup.yml', 'backup_raw.py']
+
+permissions:
+  contents: write                # to create the release and add files to it
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+env:
+  NBA_RAW_BACKUP: https://github.com/${{ github.repository }}/releases/download/raw-data
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Reuse the finished seasons the daily job has already downloaded
+        uses: actions/cache/restore@v4
+        with:
+          path: raw
+          key: raw-finished-seasons-v2-${{ hashFiles('nba_build.py') }}
+          restore-keys: raw-finished-seasons-v2-
+      - name: Copy what the release does not hold yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python backup_raw.py --raw raw
