@@ -423,8 +423,8 @@ The logos are ESPN's, fetched by the reader's browser from `a.espncdn.com` by th
 name, 200 px in a heading, ESPN's dark-background set in dark mode and on the dark bands, no referrer sent, loaded as they scroll
 into view). Nothing is added to the build or the repository. If a logo does not come (ESPN out of reach) the page shows what it
 showed before logos: the color bar or dot, the lettered scatter mark, or just the name; a team that fails once is not asked for
-again. The archived seasons carry each franchise under its current code, so a past season shows the current logo (Seattle's
-2007-08 under Oklahoma City's). The charts fetch their
+again. The archived seasons carry each franchise under its current code; a past season of a franchise that has since moved or
+changed its name shows the logo it had then (see "Franchises as they were" below). The charts fetch their
 logos as data URIs instead, because a chart saved as an image cannot fetch anything; the saved image therefore carries them. On a
 phone the standings and recent-results tables give up some cell padding so they still fit with logos.
 
@@ -437,10 +437,13 @@ chart marks and the Player Stats dots, and the old logo. ESPN still serves all f
 updated when the teams changed, but at the small sizes of their day: 110 px for the SuperSonics and the Bobcats
 (`lrg/trans/sea`, `lrg/trans/cha`), 80 px for the Hornets (`med/trans/no`) and 50 px for the Nets (`sml/trans/nj`). The obvious
 codes do not work (`njn` and `nor` return today's Nets and Pelicans), which is why these were first thought missing. They are
-sharp beside a name and in the charts; behind a band, only the 110 px ones are used, because the smaller ones stretched to that
-size are a smear. If ESPN stops answering for one, the page draws the old code on the old color, the size a logo would be; its
-letters are drawn by CSS, so a downloaded table or a screen reader gets the code once, from the words beside the mark. Team menus on those tabs are renamed and re-sorted with the
-season, badges name the team by its old code, and the jump from a past season's chart to the defense chart lands on that season.
+sharp beside a name and as chart marks; the Nets' 50 px shield is a little soft when its mark is highlighted (38 px) on a dense
+screen, and there is no larger copy of it with a clear background. Behind a band, only the 110 px ones are used, because the
+smaller ones stretched to that size are a smear. If ESPN stops answering for one, the page draws the old code on the old color,
+the size a logo would be; its letters are drawn by CSS, so a downloaded table or a screen reader gets the code once, from the
+words beside the mark. Team menus on those tabs are renamed and re-sorted with the season, badges name the team by its old code,
+and the jump from a past season's chart to the defense chart lands on that season. A name opened from a past season's table,
+by click or by keyboard, opens that season.
 `ERAS` in `nba_build.py` is the table (the build passes it to the page as `eras`); `UI.era(team, season)` reads it. `UI.logo`
 takes the season in its options (`{season: ...}`); `UI.tones`, `UI.watermark`, `UI.band` and `UI.logoFetch` take it as their last
 argument. Colors are ESPN's for those seasons, except the SuperSonics' green and gold and the Nets' navy and red, which are set by
