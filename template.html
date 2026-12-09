@@ -697,7 +697,8 @@ th[aria-sort=ascending]::after{content:" \25B2";font-size:.75em;color:var(--mute
 .tlogo.in{margin-right:6px;vertical-align:-0.28em}
 /* an old team that has no logo to show: its old code on its old color, the size a logo would be (UI.mono) */
 .tmono{display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:50%;font:700 9px/1 var(--body);font-style:normal;letter-spacing:-.03em;vertical-align:middle}
-.tmono.in{margin-right:6px;vertical-align:-0.28em}
+.tmono::before{content:attr(data-code)}
+.tmono.in{margin-right:6px;position:relative;top:-0.08em}   /* centered on the words beside it */
 /* a team's logo in one color in the back of a band (UI.watermark): taller than the band, which cuts its top and bottom off. Text may
    sit on it, so it is kept pale: at this opacity the small grey text is still 4.8:1 or better over the logo's whitest part for every
    team. A number in the team's accent color is not (it fell to 2:1), so a band keeps its number clear of the logo by position. */
@@ -1061,6 +1062,9 @@ window.NBA_THEME = (function(){
   if (mq && mq.addEventListener) mq.addEventListener('change', apply); else if (mq && mq.addListener) mq.addListener(apply);
   return {init:init, apply:apply, palette:palette, tokens:tokens, isDark:isDark};
 })();
+/* the favorite is one of today's teams: a code this browser kept from somewhere else (an old team's, a typo) falls back to Memphis.
+   The team list is the one the build gives colors for; if a build has none, the stored code is trusted as before. */
+(function(){ var known = Object.keys(D.tcolors || {}); if (known.length >= 25 && known.indexOf(window.NBA_FAV) < 0) window.NBA_FAV = 'MEM'; })();
 NBA_THEME.init(window.NBA_FAV, D.tcolors);
 /* ---------- team logos ----------
    ESPN's logo for a team, addressed by the team code the data already uses and fetched by the reader's browser from ESPN's image
@@ -1094,13 +1098,14 @@ UI.seasonNames = function(names, season){
 UI.relabelTeams = function(sel, names){
   if (!sel) return; var v = sel.value, first = [], teams = [];
   Array.prototype.forEach.call(sel.options, function(o){ (/^[A-Z]{2,4}$/.test(o.value) && o.value !== 'ALL' && names[o.value] !== undefined ? teams : first).push(o); });
-  teams.forEach(function(o){ o.textContent = names[o.value]; }); teams.sort(function(a, b){ return a.textContent < b.textContent ? -1 : 1; });
+  teams.forEach(function(o){ o.textContent = names[o.value]; }); teams.sort(function(a, b){ return a.textContent.localeCompare(b.textContent, 'en', {sensitivity:'base'}); });
   first.concat(teams).forEach(function(o){ sel.appendChild(o); }); sel.value = v;
 };
 UI.eraSrc = function(e, n){ return 'https://a.espncdn.com/combiner/i?img=/i/teamlogos/nba/lrg/trans/'+e.logo+'.gif&w='+n+'&h='+n; };   /* ESPN's old 110 px logo, scaled by its server */
-UI.mono = function(e, px, cls){   /* no old logo to show: the old code on the old color */
+UI.mono = function(e, px, cls){   /* no old logo to show: the old code on the old color. The letters are drawn by CSS from data-code, so they are no part of the page's text: a download or a screen reader gets the code once, from the words beside the mark */
   var c = e.colors[0], v = [0, 2, 4].map(function(i){ var x = parseInt(c.substr(i, 2), 16) / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }), lum = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
-  return '<i class="tmono'+(cls ? ' '+cls : '')+'" style="width:'+px+'px;height:'+px+'px;font-size:'+Math.max(7, Math.round(px * (e.code.length > 2 ? 0.36 : 0.44)))+'px;background:#'+c+';color:'+(lum > 0.4 ? '#111' : '#fff')+'" title="'+e.full+'">'+e.code+'</i>';
+  var ink = 1.05 / (lum + 0.05) >= (lum + 0.05) / 0.056 ? '#fff' : '#111';   /* white or near-black, whichever reads better on the color */
+  return '<i class="tmono'+(cls ? ' '+cls : '')+'" data-code="'+e.code+'" aria-hidden="true" style="width:'+px+'px;height:'+px+'px;font-size:'+Math.max(7, Math.round(px * (e.code.length > 2 ? 0.36 : 0.44)))+'px;background:#'+c+';color:'+ink+'" title="'+e.full+'"></i>';
 };
 UI.eraLogo = function(e, px, opt){
   if (!e.logo || UI.logoBad['era-'+e.code]) return UI.mono(e, px, opt.cls);
@@ -1164,7 +1169,7 @@ UI.tones = function(team, season){
    or the player changes, so re-rendering the text around them does not reload a picture. */
 UI.band = function(box, pid, team, h, season){
   if (!box) return;
-  var look = String(team)+'/'+UI.teamCode(team, season);   /* the same franchise in another era is another look */
+  var era = season ? UI.era(team, season) : null, look = String(team)+'/'+(era ? 'era-'+era.code+'-'+era.to : 'now');   /* the same franchise in another era is another look, and so is the same code (the Bobcats and today's Hornets are both CHA) */
   if (box.getAttribute('data-bandteam') !== look){
     box.setAttribute('data-bandteam', look); box.style.cssText = team ? UI.tones(team, season) : '';
     var w = box.querySelector('.wmark'); if (w) w.parentNode.removeChild(w); if (team) box.insertAdjacentHTML('afterbegin', UI.watermark(team, 0, season));
@@ -1875,9 +1880,9 @@ function seasonBadges(k, pid){
   // 2) team results (unchanged rules)
   if (o && o.cf && Sx.cup) items.push(badge({icon:'cup', cls:'cup', label:'NBA Cup final', tip:'Played in the NBA Cup final, '+fmtDate(Sx.cup.date)+': '+Sx.cup.text+'.'}));
   if (st && st.c1) items.push(badge({icon:'conf', cls:'team', label:(st.ct?'T-1st':'1st')+' in the '+st.conf,
-    tip:team+' ('+st.w+'-'+st.l+') '+(st.ct?'tied for first':'first')+' in the '+st.conf+'ern Conference, '+when+'.'+(st.ct?' Teams with the same win percentage share the badge.':'')}));
+    tip:UI.teamCode(team, k)+' ('+st.w+'-'+st.l+') '+(st.ct?'tied for first':'first')+' in the '+st.conf+'ern Conference, '+when+'.'+(st.ct?' Teams with the same win percentage share the badge.':'')}));
   if (st && st.d1) items.push(badge({icon:'div', cls:'team', label:(st.dt?'T-1st':'1st')+' in the '+st.div,
-    tip:team+' ('+st.w+'-'+st.l+') '+(st.dt?'tied for first':'first')+' in the '+st.div+' Division, '+when+'.'+(st.dt?' Teams with the same win percentage share the badge.':'')}));
+    tip:UI.teamCode(team, k)+' ('+st.w+'-'+st.l+') '+(st.dt?'tied for first':'first')+' in the '+st.div+' Division, '+when+'.'+(st.dt?' Teams with the same win percentage share the badge.':'')}));
   // 3) top-10 finishes in the League Leaders categories (regular season, per game / percentage)
   var LR = window.NBA_LEADERS, hits = LR ? (LR.ranks(k).get(pid) || []) : [];
   hits.forEach(function(e){
@@ -3550,21 +3555,26 @@ function defenseHtml(){
       '</div></section>';
 }
 var statsBuilt = false;
-function openDefense(t){
+function openDefense(t, season){
   if (statsBuilt){ S.focus = t; el('ts-focus').value = t; drawChart(); renderTable(); renderFocus(); }
-  tdState.team = t; renderTeamDef();
+  tdState.team = t;
+  /* asked for from a past season on this tab: the defense chart goes to that season too, through its own menu so that the season's
+     shots are loaded first; otherwise it stays on the season it shows */
+  var sel = el('td-season');
+  if (season && sel && sel.value !== String(season) && sel.querySelector('option[value="'+season+'"]')){ sel.value = String(season); sel.dispatchEvent(new Event('change', {bubbles:true})); }
+  else renderTeamDef();
   if (window.NBA_NAV) window.NBA_NAV.show('stats', 'teamdef');
 }
 
 /* ---------- lineups and pairs (the tables come from the Team hub script) ---------- */
 var luTeam = window.NBA_FAV;
 function lineupsHtml(){
-  var opts = '<option value="ALL">All teams</option>'+TEAMS.slice().sort(function(a,b){ return NOW_NAMES[a] < NOW_NAMES[b] ? -1 : 1; }).map(function(t){ return '<option value="'+t+'">'+NOW_NAMES[t]+'</option>'; }).join('');
+  var opts = '<option value="ALL">All teams</option>'+TEAMS.slice().sort(function(a,b){ return NAMES[a] < NAMES[b] ? -1 : 1; }).map(function(t){ return '<option value="'+t+'">'+NAMES[t]+'</option>'; }).join('');
   return '<section class="card lusec" id="lineups" aria-labelledby="lu-h"><h2 id="lu-h">Lineups and duos</h2><p class="smn">The five-man lineups or two-man duos a team has used most, and how they have done. Follows the team highlighted above and the season chosen above.</p><div class="tsrow"><div class="field"><label for="lu-team">Team</label><select id="lu-team">'+opts+'</select></div></div><div id="lu-body"></div></section>';
 }
 function renderLineups(){
   if (!window.NBA_LINEUPS || !el('lu-body')) return;
-  el('lu-team').value = luTeam; window.NBA_LINEUPS.mount(el('lu-body'), luTeam, S.season);
+  window.NBA_UI.relabelTeams(el('lu-team'), NAMES); el('lu-team').value = luTeam; window.NBA_LINEUPS.mount(el('lu-body'), luTeam, S.season);
 }
 var _renderAll = renderAll; renderAll = function(){ _renderAll(); renderLineups(); };
 function applyHashState(){
@@ -3653,7 +3663,7 @@ function drawChart(){
   var LU = window.NBA_UI, dark = !!(window.NBA_THEME && window.NBA_THEME.isDark()), lkey = function(tm){ return LU.logoKey(tm, dark, S.season); };
   if (teams.some(function(tm){ return LU.logoData[lkey(tm)] === undefined; })) LU.logoFetch(teams, dark, S.season).then(function(){ if (el('ts-svg')) drawChart(); });
   order.forEach(function(p){
-    var f = isMarked(p.t), r = f ? rad + 3 : rad, look = (f || LU.era(p.t, S.season)) ? teamLook(p.t) : null, dim = S.fade && S.marks.length && !f;   /* an old team with no logo wears its colors always: its letters are its mark */
+    var f = isMarked(p.t), r = f ? rad + 3 : rad, look = f ? teamLook(p.t) : null, dim = S.fade && S.marks.length && !f;
     var src = LU.logoData[lkey(p.t)], sz = narrow ? (f ? 30 : 24) : (f ? 38 : 30);
     if (typeof src === 'string' && src){
       out += '<g class="td lg'+(f ? ' sel' : '')+(dim ? ' dim' : '')+'" data-team="'+p.t+'" tabindex="'+(p.t === tabbed ? 0 : -1)+'" role="button" aria-label="'+esc(NAMES[p.t])+': '+esc(sx.l)+' '+fmt(sx, DATA[p.t][S.x])+', '+esc(sy.l)+' '+fmt(sy, DATA[p.t][S.y])+'">'+
@@ -3662,6 +3672,7 @@ function drawChart(){
         '<image href="'+src+'" x="'+(p.x - sz / 2).toFixed(1)+'" y="'+(p.y - sz / 2).toFixed(1)+'" width="'+sz+'" height="'+sz+'"/></g>';
       return;
     }
+    if (!look && LU.era(p.t, S.season)) look = teamLook(p.t);   /* an old team with no logo wears its colors always: its letters are its mark */
     out += '<g class="td'+(f ? ' sel' : '')+(dim ? ' dim' : '')+'" data-team="'+p.t+'" tabindex="'+(p.t === tabbed ? 0 : -1)+'" role="button" aria-label="'+esc(NAMES[p.t])+': '+esc(sx.l)+' '+fmt(sx, DATA[p.t][S.x])+', '+esc(sy.l)+' '+fmt(sy, DATA[p.t][S.y])+'">'+
       '<circle class="tdring" cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="'+(r + 4)+'"/>'+
       '<circle class="tdc" cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="'+r+'"'+(look ? ' style="fill:'+look.fill+';stroke:'+look.stroke+';stroke-width:3"' : '')+'/>'+
@@ -3793,7 +3804,7 @@ function wire(){
     var t = e.target.closest ? e.target.closest('[data-team]') : null; if (t) setFocus(t.getAttribute('data-team'));
   });
   el('ts-table').addEventListener('keydown', function(e){ if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.tmn')){ e.preventDefault(); setFocus(e.target.getAttribute('data-team')); } });
-  el('ts-focussum').addEventListener('click', function(e){ if (e.target.id === 'ts-opendef' && S.focus && window.NBA_TEAMS) window.NBA_TEAMS.openDefense(S.focus); });
+  el('ts-focussum').addEventListener('click', function(e){ if (e.target.id === 'ts-opendef' && S.focus && window.NBA_TEAMS) window.NBA_TEAMS.openDefense(S.focus, S.season); });
 }
 
 function init(){
@@ -4100,7 +4111,7 @@ function niceTicks(lo, hi, n){
   return {ticks:out, step:step};
 }
 var V = {W:760, H:560, ml:62, mr:24, mt:22, mb:58};
-function colorOf(team){ var c = TC[team]; return c && /^[0-9a-f]{6}$/i.test(c[0]) ? '#'+c[0] : 'var(--muted)'; }
+function colorOf(team){ var c = window.NBA_UI.teamColors(team, S.season); return c && /^[0-9a-f]{6}$/i.test(c[0]) ? '#'+c[0] : 'var(--muted)'; }   /* the team's color in the season shown */
 function drawChart(){
   var sx = SBY[S.x], sy = SBY[S.y], svg = el('pl-svg'), rev = {x:S.flip && sx.b === 'low', y:S.flip && sy.b === 'low'};
   V.W = Math.max(300, el('pl-wrap').clientWidth || 760); V.H = Math.round(Math.max(400, Math.min(660, V.W * 0.74))); V.ml = V.W < 520 ? 52 : 62; V.mb = V.W < 520 ? 64 : 58;
@@ -4155,7 +4166,7 @@ function drawChart(){
 /* ---------- table, text, interaction ---------- */
 function sortedRows(){
   var key = S.sort || S.y, s = SBY[key], dir = S.sort ? S.dir : (s ? dirOf(s) : -1);
-  function val(d){ return key === 'name' ? d.name : key === 'team' ? d.team : d[key]; }
+  function val(d){ return key === 'name' ? d.name : key === 'team' ? tcode(d) : d[key]; }
   return DATA.slice().sort(function(a, b){
     var va = val(a), vb = val(b), na = va === null || va === undefined, nb = vb === null || vb === undefined;
     if (na || nb) return na && nb ? 0 : na ? 1 : -1;
@@ -5133,8 +5144,8 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
      daily but the data source has stopped publishing (L.sourceLag, from the build: games scheduled since the last one on file) */
   function behindHtml(){
     var built = L.builtAt, days = built ? Math.floor((Date.now() - Date.parse(built)) / 86400000) : 0, lag = L.sourceLag, msg = '';
-    if (days >= 2) msg = 'This page was last rebuilt '+days+' days ago, so anything played since is missing. The daily update may have stopped: see the About tab.';
-    else if (lag) msg = 'The data source has published nothing since the games of '+LIB.fmtDay(lag.asof)+': '+lag.games+' game'+(lag.games === 1 ? '' : 's')+' scheduled since then '+(lag.games === 1 ? 'is' : 'are')+' missing here. This page will catch up when the source does.';
+    if (days >= 2) msg = 'This page was last rebuilt more than '+days+' days ago, so anything played since is missing. The daily update may have stopped: see the About tab.';
+    else if (lag) msg = 'The data source has published nothing since the games of '+LIB.fmtDay(lag.asof)+': '+lag.games+' games scheduled '+(lag.from === lag.to ? 'on '+LIB.fmtDay(lag.from) : 'from '+LIB.fmtDay(lag.from)+' to '+LIB.fmtDay(lag.to))+' are missing here. This page will catch up when the source does.';
     return msg ? '<div class="banner" role="status">'+esc(msg)+'</div>' : '';
   }
   /* the night's top scorer, from every line of that day's box scores: most points, then fewer minutes (the build's rule for a game's top

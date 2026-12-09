@@ -45,7 +45,7 @@ ERAS = {
     'BKN': [{'to': 2012, 'code': 'NJ', 'name': 'New Jersey', 'full': 'New Jersey Nets', 'colors': ['002a60', 'cd1041'], 'logo': None}],
     'NO': [{'from': 2006, 'to': 2007, 'code': 'NOK', 'name': 'NO/Oklahoma City', 'full': 'New Orleans/Oklahoma City Hornets', 'colors': ['0093b1', 'b4975a'], 'logo': None},
            {'to': 2013, 'code': 'NOH', 'name': 'New Orleans', 'full': 'New Orleans Hornets', 'colors': ['0093b1', 'b4975a'], 'logo': None}],
-    'CHA': [{'to': 2014, 'code': 'CHA', 'name': 'Charlotte', 'full': 'Charlotte Bobcats', 'colors': ['fe3310', '008ca8'], 'logo': 'cha'}],
+    'CHA': [{'from': 2005, 'to': 2014, 'code': 'CHA', 'name': 'Charlotte', 'full': 'Charlotte Bobcats', 'colors': ['fe3310', '008ca8'], 'logo': 'cha'}],   # no Charlotte team in 2002-03 or 2003-04
 }
 # The teams are the ones in DIVS. A game against any other code is left out everywhere, which is how the All-Star and exhibition sides
 # are dropped (EAST, WEST, STARS...: at most three rows a season in 25 seasons of schedules). A code with this many regular-season

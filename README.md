@@ -171,8 +171,8 @@ schedules. The build is written to keep going when that source has trouble, and 
 - **The season in progress**: if its files cannot be refreshed, the build uses the copies from the last run and rebuilds the same
   page, with a warning in the run's log. (A 404 is different: the file is gone, not late, and the run fails.)
 - **The source stops publishing**: when five or more regular-season games scheduled at least two days before the build are missing,
-  the Today tab and the About tab say that the source has published nothing since the last game day on file, and the run's log
-  carries a warning. The page keeps publishing; it catches up when the source does. A few missing games are not reported, because
+  the Today tab and the About tab say that the source has published nothing since the last game day on file, and which days'
+  games are missing, and the run's log carries a warning. The page keeps publishing; it catches up when the source does. A few missing games are not reported, because
   a postponement looks the same.
 - **The page itself stops being rebuilt** (the workflow disabled or failing): the Today tab says, as the reader looks, that the
   page was last rebuilt so many days ago, from two days on. The About tab already did.
@@ -431,17 +431,21 @@ phone the standings and recent-results tables give up some cell padding so they 
 **Franchises as they were.** The data keeps every franchise under today's code (`OLD_CODES` in `nba_build.py`), so Seattle's
 2007-08 is filed under OKC. The three places that can show a past season (Team Stats with its defense chart, Player Stats, Shot
 Charts) now show the franchise as it was then: Seattle SuperSonics through 2007-08, New Jersey Nets through 2011-12, New Orleans
-Hornets through 2012-13 (New Orleans/Oklahoma City in 2005-06 and 2006-07), Charlotte Bobcats through 2013-14. The old name, the old
-code (SEA, NJ, NOH, NOK), the old colors on bands and chart marks, and the old logo where ESPN still serves one, which it does for
-the SuperSonics and the Bobcats (a 110 px image from its older logo set). For the Nets and the Hornets ESPN's older paths return
-today's logos, so those teams get their old code on their old color, the size a logo would be. Team menus on those tabs are
-renamed and re-sorted with the season. `ERAS` in `nba_build.py` is the table (the build passes it to the page as `eras`);
-`UI.era(team, season)` reads it, and `UI.logo`, `UI.tones`, `UI.watermark`, `UI.band` and `UI.logoFetch` take the season as their
-last argument. Colors are ESPN's for those seasons, except the SuperSonics' green and gold and the Nets' navy and red, which are
-set by hand because ESPN's are wrong or lack a second color. Player photos are ESPN's current ones: it has none from the period.
+Hornets through 2012-13 (New Orleans/Oklahoma City in 2005-06 and 2006-07), Charlotte Bobcats from 2004-05 through 2013-14 (there
+was no Charlotte team in the two seasons before). The old name, the old code (SEA, NJ, NOH, NOK), the old colors on the bands, the
+chart marks and the Player Stats dots, and the old logo where ESPN still serves one, which it does for the SuperSonics and the
+Bobcats (a 110 px image from its older logo set). For the Nets and the Hornets ESPN's older paths return today's logos, so those
+teams get their old code on their old color, the size a logo would be; the letters are drawn by CSS, so a downloaded table or a
+screen reader gets the code once, from the words beside the mark. Team menus on those tabs are renamed and re-sorted with the
+season, badges name the team by its old code, and the jump from a past season's chart to the defense chart lands on that season.
+`ERAS` in `nba_build.py` is the table (the build passes it to the page as `eras`); `UI.era(team, season)` reads it. `UI.logo`
+takes the season in its options (`{season: ...}`); `UI.tones`, `UI.watermark`, `UI.band` and `UI.logoFetch` take it as their last
+argument. Colors are ESPN's for those seasons, except the SuperSonics' green and gold and the Nets' navy and red, which are set by
+hand because ESPN's are wrong or lack a second color. Player photos are ESPN's current ones: it has none from the period.
 
 An old team is only ever how a past season looks. The favorite-team menu, and everything about the current season, lists today's
-30 teams (`LIB.teamList`) and nothing else.
+30 teams (`LIB.teamList`) and nothing else, and a favorite kept in the browser that is not one of today's teams (an old code, a
+typo) falls back to Memphis when the page loads.
 
 **Who is out, on Today.** Each coming game's card counts the players on the two teams' injury reports ("9 listed out"). The count is a
 button that opens the list inside the card: for each side, the players with their designation (Out, Day-To-Day, Suspension), the
