@@ -11,8 +11,8 @@ GitHub Pages from `docs/`. Read `README.md` first for the full picture; this fil
   `/*MASTPHOTOS*/`. `awards_models.py` is the Python mirror of the page's award ladders; the two must agree.
 - `static/` holds the hand-maintained inputs: `awards.json`, `votes.json` (the real award voting, one season added each summer),
   `defmodel.json`, `awardfit.json`, `gamemodel.json`, `roster.json`, `mast_photo_<TEAM>.webp`.
-- `.github/workflows/update.yml` builds and deploys four times a day and on every push to `main`. Of the four checks below it runs
-  only `check_build.py`.
+- `.github/workflows/update.yml` builds and deploys four times a day and on every push to `main`. It runs the four checks below on
+  the page it built and publishes only if all four pass; a failed run leaves the site on the last good build.
 - `raw/`, `docs/`, `node_modules/` and `__pycache__/` are build output and are listed in `.gitignore`.
 
 ## The commands

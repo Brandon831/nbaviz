@@ -2,5 +2,5 @@
   "name": "nba-dashboard",
   "private": true,
   "description": "Test harness dependencies for the NBA dashboard (the page itself has no build step)",
-  "devDependencies": { "jsdom": "24", "@napi-rs/canvas": "*" }
+  "devDependencies": { "jsdom": "24", "@napi-rs/canvas": "1" }
 }

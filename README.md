@@ -429,6 +429,11 @@ Clone the repository, drop in the package files, install the Python requirements
     python nba_build.py --raw raw --out docs/index.html --history 2003
     python check_build.py docs/index.html && python check_models.py docs/index.html && node smoke_test.js docs/index.html && node render_test.js docs/index.html
 
+The workflow runs the same four checks on the page it has just built, and publishes only if all four pass: `check_build.py`
+straight after the build, the other three (which need node and the two packages) after the day's injury report has been kept, so a
+failure in them costs the publish and nothing else. A failed run leaves the site on the last good build and shows in the Actions
+tab. Because a publish now depends on them, `package.json` holds both test packages to a major version.
+
 **Looking at the page, and the verifier.** `page_shots.js` serves a built page over http, opens the tabs asked for, and saves them
 in slices with a count of errors thrown, failed requests, and whether the page is wider than the window: at a desk or phone width,
 in dark mode, for any favorite team, with ESPN's image server refused, or with a logged injury report put into the page as it is
