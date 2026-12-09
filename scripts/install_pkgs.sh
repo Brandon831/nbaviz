@@ -4,6 +4,6 @@
 if [ "$CLAUDE_CODE_REMOTE" != "true" ]; then exit 0; fi
 cd "$CLAUDE_PROJECT_DIR" || exit 1
 pip install -q -r requirements.txt scikit-learn 2>/dev/null || pip install -q --break-system-packages -r requirements.txt scikit-learn || true
-# the test dependencies are listed in package.json; --no-package-lock and no package names, so the install changes no tracked file
-if [ ! -d node_modules/jsdom ]; then npm install --no-audit --no-fund --no-package-lock --loglevel=error || true; fi
+# the test tools, at exactly the versions in package-lock.json; npm ci changes no tracked file
+if [ ! -d node_modules/jsdom ]; then npm ci --no-audit --no-fund --loglevel=error || true; fi
 exit 0

@@ -75,7 +75,7 @@ jobs:
         with:
           node-version: '22'
       - name: Install what the page tests need
-        run: npm install --no-audit --no-fund --no-package-lock
+        run: npm ci --no-audit --no-fund     # exactly the versions in package-lock.json
       - name: Check the page's award ladders against awards_models.py
         run: python check_models.py docs/index.html
       - name: Drive every tab and fail on a runtime error

@@ -19,8 +19,8 @@ GitHub Pages from `docs/`. Read `README.md` first for the full picture; this fil
 - `raw/`, `docs/`, `node_modules/` and `__pycache__/` are build output and are listed in `.gitignore`.
 
 ## The commands
-    pip install -r requirements.txt            # pandas, numpy, pyarrow, scipy; refits also need scikit-learn
-    npm install --no-package-lock              # once: jsdom and @napi-rs/canvas, as package.json lists them
+    pip install -r requirements.txt            # pandas, numpy, pyarrow, scipy at exact versions; refits also need scikit-learn
+    npm ci                                     # once: jsdom and @napi-rs/canvas, at the versions in package-lock.json
     python nba_build.py --raw raw --out docs/index.html --history 2003
     python check_build.py docs/index.html       # data integrity, leftover markers, JS syntax, deferred shot files
     python check_models.py docs/index.html      # page JavaScript vs awards_models.py on 50 ladders (needs node)

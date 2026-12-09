@@ -476,7 +476,7 @@ Actions tab. A run with no new data rebuilds the same page, which costs a couple
 ## Working on it locally (Claude Code or by hand)
 
 Clone the repository, drop in the package files, install the Python requirements (plus `scikit-learn` for the refit scripts) and
-`npm install --no-package-lock` for the JavaScript tests (`package.json` lists jsdom and @napi-rs/canvas), then build and check:
+`npm ci` for the JavaScript tests (jsdom and @napi-rs/canvas, at the versions in `package-lock.json`), then build and check:
 
     python nba_build.py --raw raw --out docs/index.html --history 2003
     python check_build.py docs/index.html && python check_models.py docs/index.html && node smoke_test.js docs/index.html && node render_test.js docs/index.html
@@ -484,7 +484,16 @@ Clone the repository, drop in the package files, install the Python requirements
 The workflow runs the same four checks on the page it has just built, and publishes only if all four pass: `check_build.py`
 straight after the build, the other three (which need node and the two packages) after the day's injury report has been kept, so a
 failure in them costs the publish and nothing else. A failed run leaves the site on the last good build and shows in the Actions
-tab. Because a publish now depends on them, `package.json` holds both test packages to a major version.
+tab. `.github/workflows/check.yml` runs the same build and the same four checks on every pull request, so a change is tested
+before it is merged; it publishes nothing and its token can only read.
+
+**Pinned versions.** A publish depends on these tools, so none of them floats: `requirements.txt` names exact versions of the
+Python packages (the ones the GitHub runner was using when they were pinned, which were already newer than a day-old cloud session
+had), and `package-lock.json` those of the test tools and everything under them (`npm ci` installs exactly that and changes no
+tracked file). `.github/dependabot.yml` has Dependabot propose updates once a month as pull requests, one each for the Python
+packages, the test tools and the GitHub Actions the workflows use; the pull-request check tests each one, and nothing updates
+until you merge. The Actions stay on major-version tags (`@v4`), which follow fixes within a version; Dependabot proposes the move
+when GitHub publishes a new major one.
 
 **Looking at the page, and the verifier.** `page_shots.js` serves a built page over http, opens the tabs asked for, and saves them
 in slices with a count of errors thrown, failed requests, and whether the page is wider than the window: at a desk or phone width,
@@ -545,5 +554,6 @@ logs/injuries/        one JSON per day of ESPN's injury report, written by the b
 backup_raw.py         copies the finished seasons' source files into the raw-data release (run monthly by backup.yml)
 static/               awards.json, roster.json, defmodel.json, awardfit.json, gamemodel.json, votes.json and mast_photo_<TEAM>.webp cutouts (all read by the build or the refits)
 .github/workflows/    update.yml: the daily build, checks and publish; check.yml: the same build and checks on every pull request, publishing nothing; backup.yml: the monthly copy of the source files
-requirements.txt      pandas, numpy, pyarrow
+requirements.txt      the Python packages the build runs on, at exact versions (package.json and package-lock.json: the same for the test tools)
+.github/dependabot.yml proposes updates to those versions, and to the Actions the workflows use, as monthly pull requests
 ```
