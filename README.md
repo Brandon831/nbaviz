@@ -427,7 +427,15 @@ Clone the repository, drop in the package files, install the Python requirements
 `npm install --no-package-lock` for the JavaScript tests (`package.json` lists jsdom and @napi-rs/canvas), then build and check:
 
     python nba_build.py --raw raw --out docs/index.html --history 2003
-    python check_build.py docs/index.html && python check_models.py docs/index.html && node smoke_test.js docs/index.html
+    python check_build.py docs/index.html && python check_models.py docs/index.html && node smoke_test.js docs/index.html && node render_test.js docs/index.html
+
+**Looking at the page, and the verifier.** `page_shots.js` serves a built page over http, opens the tabs asked for, and saves them
+in slices with a count of errors thrown, failed requests, and whether the page is wider than the window: at a desk or phone width,
+in dark mode, for any favorite team, with ESPN's image server refused, or with a logged injury report put into the page as it is
+served (the options are at the top of the file). It needs Playwright and a Chromium, which a Claude Code cloud session has and
+`package.json` deliberately does not list. `.claude/agents/verifier.md` defines a `verifier` agent for Claude Code: asked to check
+a change, it builds, runs the four checks, looks at those screenshots and reports what it found, most serious first. It is given no
+editing tools and is told to change nothing; it still has a shell, so that is a rule it follows, not a lock.
 
 `CLAUDE.md` in the repository root is the operating manual Claude Code reads automatically: what builds what, the commands, the
 rules that have bitten us, and the style. `.gitignore` keeps the build output out of commits (`raw/`, `docs/`, `node_modules/`, `__pycache__/`): the workflow builds `docs/` on
@@ -463,6 +471,8 @@ check_build.py        checks a built page before it is published
 check_models.py       runs the page's own award ladders in node and checks them against awards_models.py (needs node)
 smoke_test.js         loads a built page in jsdom and drives the new controls, failing on any runtime error (needs node and jsdom)
 render_test.js        draws the shot chart with a real canvas and fails if any path command carries NaN (needs node, jsdom and @napi-rs/canvas)
+page_shots.js         screenshots of any tab of a built page (desk, phone, dark, ESPN refused, an injury report put in), with the errors it threw (needs Playwright)
+.claude/agents/       verifier.md: a Claude Code agent that checks a change (build, the four checks, screenshots) and reports without changing anything
 awards_models.py      the award models in Python, for the scorecard and the season tracker
 refit_defmodel.py     refits the ballot model on vote shares and tests it season by season (--write updates static/defmodel.json)
 add_awards.py         adds a season's real awards to static/awards.json; add_votes.py adds a season's full award voting to static/votes.json

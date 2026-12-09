@@ -26,6 +26,9 @@ GitHub Pages from `docs/`. Read `README.md` first for the full picture; this fil
 The first full build takes 5 to 10 minutes (the download, then every finished season once); later builds take about 2 minutes.
 Two more take the same argument and print rather than fail: `theme_test.js` (the palette for several favorite teams) and
 `scan_test.js` (NaN, empty cells, duplicate ids and unlabeled controls on every tab).
+`node page_shots.js docs/index.html --tabs today,awards` saves screenshots of those tabs and prints the errors the page threw; its
+options (phone width, dark mode, favorite team, ESPN refused, an injury report put in) are at the top of the file. It needs
+Playwright, which a cloud session has.
 
 ## Rules that have bitten us
 1. `nba_build.py`, `template.html` and `check_build.py` change together. A template newer than the build leaves a marker behind and
@@ -85,3 +88,5 @@ command, the finished season's awards with `add_awards.py`, the roster). The fin
 
 ## Before committing
 Run the build and all four checks. If a check fails, fix the cause rather than the check. Keep `README.md` current when behavior changes.
+For a change to what the page shows, have the `verifier` agent (`.claude/agents/verifier.md`) check it as well: it builds, runs the
+checks, looks at screenshots and reports, and changes nothing. Tell it which tabs the change touches and what to look for.
