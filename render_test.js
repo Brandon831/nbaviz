@@ -1,4 +1,4 @@
-// Renders the shot chart with the page's own code in jsdom + @napi-rs/canvas, saves court.png, and fails if any canvas path command carries NaN (which the browser silently skips). npm install jsdom@24 @napi-rs/canvas (once), then node render_test.js docs/index.html
+// Renders the shot chart with the page's own code in jsdom + @napi-rs/canvas, saves court.png in the system's temporary folder, and fails if any canvas path command carries NaN (which the browser silently skips). npm install --no-package-lock (once), then node render_test.js docs/index.html
 // renders the shot chart with the page's own code (jsdom + a real canvas) and saves a PNG
 const { JSDOM, VirtualConsole } = require('jsdom'); const fs = require('fs'); const { createCanvas } = require('@napi-rs/canvas');
 const html = fs.readFileSync(process.argv[2], 'utf8'); const vc = new VirtualConsole(); vc.on('jsdomError', e => console.log('jsdomError', e && e.message)); vc.on('warn', ()=>{});
@@ -27,7 +27,7 @@ const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true
 }});
 const w = dom.window, d = w.document;
 setTimeout(() => {
-  const cv = d.getElementById('court'); fs.writeFileSync('/home/claude/work/court.png', cv.toPNG()); console.log('saved court.png', cv.width, 'x', cv.height);
+  const cv = d.getElementById('court'); const out = require('path').join(require('os').tmpdir(), 'court.png'); fs.writeFileSync(out, cv.toPNG()); console.log('saved ' + out, cv.width, 'x', cv.height);
   const log = w.__pathlog || []; const bad = log.filter(l => /NaN|Infinity|undefined/.test(l));
   if (bad.length){ console.log('CANVAS PROBLEMS: ' + bad.length + ' path commands with NaN/Infinity, e.g. ' + bad.slice(0, 3).join(' ; ')); process.exit(1); }
   console.log('canvas path commands checked: ' + log.length + ', none with NaN or Infinity');

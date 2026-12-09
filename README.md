@@ -424,13 +424,14 @@ Actions tab. A run with no new data rebuilds the same page, which costs a couple
 ## Working on it locally (Claude Code or by hand)
 
 Clone the repository, drop in the package files, install the Python requirements (plus `scikit-learn` for the refit scripts) and
-`npm install jsdom@24 @napi-rs/canvas` for the JavaScript tests, then build and check:
+`npm install --no-package-lock` for the JavaScript tests (`package.json` lists jsdom and @napi-rs/canvas), then build and check:
 
     python nba_build.py --raw raw --out docs/index.html --history 2003
     python check_build.py docs/index.html && python check_models.py docs/index.html && node smoke_test.js docs/index.html
 
 `CLAUDE.md` in the repository root is the operating manual Claude Code reads automatically: what builds what, the commands, the
-rules that have bitten us, and the style. Commit `docs/` only if you deploy Pages from the branch; the workflow builds it on its own.
+rules that have bitten us, and the style. `.gitignore` keeps the build output out of commits (`raw/`, `docs/`, `node_modules/`, `__pycache__/`): the workflow builds `docs/` on
+its own. Take `docs/` out of `.gitignore` only if you deploy Pages from the branch instead.
 
 ## Good to know
 

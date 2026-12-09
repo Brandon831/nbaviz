@@ -1,0 +1,7 @@
+# Build output and installed dependencies. The workflow builds docs/ itself; nothing here belongs in a commit.
+raw/
+docs/
+node_modules/
+__pycache__/
+package-lock.json
+*.tmp
