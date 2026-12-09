@@ -1077,8 +1077,8 @@ UI.logoSrc = function(team, big, dark){ var n = big === true ? 200 : (big || 64)
 UI.logoFallback = function(team, fb){ var c = (D.tcolors || {})[team]; return fb ? '<i class="'+(fb === 'dot' ? 'tdot' : 'scbar')+'" style="background:'+(c && /^[0-9a-f]{6}$/i.test(c[0]) ? '#'+c[0] : 'var(--muted)')+'"></i>' : ''; };
 /* ---------- franchises as they were ----------
    D.eras (ERAS in nba_build.py) says what a franchise was called before it moved or changed its name, and for which seasons. The data
-   is under today's code everywhere; an era only changes how a past season looks: the old name, code and colors, and the old logo where
-   ESPN still serves one (the old code on the old color where it does not). Every helper below takes the season as its last word and
+   is under today's code everywhere; an era only changes how a past season looks: the old name, code and colors, and the old logo, which
+   ESPN still serves from its older folders (the old code on the old color if it does not answer). Every helper below takes the season as its last word and
    does nothing different without one, so the views of the current season, and the choice of favorite team, never see an old team. */
 UI.era = function(team, season){
   var list = (D.eras || {})[team], y = +season; if (!list || !y) return null;
@@ -1101,7 +1101,7 @@ UI.relabelTeams = function(sel, names){
   teams.forEach(function(o){ o.textContent = names[o.value]; }); teams.sort(function(a, b){ return a.textContent.localeCompare(b.textContent, 'en', {sensitivity:'base'}); });
   first.concat(teams).forEach(function(o){ sel.appendChild(o); }); sel.value = v;
 };
-UI.eraSrc = function(e, n){ return 'https://a.espncdn.com/combiner/i?img=/i/teamlogos/nba/lrg/trans/'+e.logo+'.gif&w='+n+'&h='+n; };   /* ESPN's old 110 px logo, scaled by its server */
+UI.eraSrc = function(e, n){ return 'https://a.espncdn.com/combiner/i?img=/i/teamlogos/nba/'+e.logo+'.gif&w='+n+'&h='+n; };   /* ESPN's old logo (50 to 110 px, by folder), scaled by its server */
 UI.mono = function(e, px, cls){   /* no old logo to show: the old code on the old color. The letters are drawn by CSS from data-code, so they are no part of the page's text: a download or a screen reader gets the code once, from the words beside the mark */
   var c = e.colors[0], v = [0, 2, 4].map(function(i){ var x = parseInt(c.substr(i, 2), 16) / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }), lum = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
   var ink = 1.05 / (lum + 0.05) >= (lum + 0.05) / 0.056 ? '#fff' : '#111';   /* white or near-black, whichever reads better on the color */
@@ -1138,7 +1138,8 @@ document.addEventListener('error', function(e){   /* error events do not bubble,
    its light parts show as a pale tint and its dark parts drop out. A flat silhouette would turn every round logo into a disc. */
 UI.watermark = function(team, res, season){   /* res: the picture's size in pixels, 300 unless a small panel asks for less */
   var era = season ? UI.era(team, season) : null;
-  if (era) return era.logo && !UI.logoBad['era-'+era.code] ? '<img class="tlogo wmark" src="'+UI.eraSrc(era, 220).replace(/&/g, '&amp;')+'" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-tm="era-'+era.code+'" data-on="era">' : '';
+  /* an old team's logo goes behind a band only if ESPN has it at 110 px (its lrg folder): the 50 and 80 px ones, stretched to the size of a band, are a smear of pixels */
+  if (era) return era.logo && /^lrg\//.test(era.logo) && !UI.logoBad['era-'+era.code] ? '<img class="tlogo wmark" src="'+UI.eraSrc(era, 220).replace(/&/g, '&amp;')+'" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-tm="era-'+era.code+'" data-on="era">' : '';
   if (!/^[A-Z]{2,4}$/.test(team || '') || UI.logoBad[team]) return '';
   return '<img class="tlogo wmark" src="'+UI.logoSrc(team, res || 300, true).replace(/&/g, '&amp;')+'" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-tm="'+team+'" data-on="dark">';
 };
