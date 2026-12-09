@@ -442,10 +442,14 @@ tab. Because a publish now depends on them, `package.json` holds both test packa
 **Looking at the page, and the verifier.** `page_shots.js` serves a built page over http, opens the tabs asked for, and saves them
 in slices with a count of errors thrown, failed requests, and whether the page is wider than the window: at a desk or phone width,
 in dark mode, for any favorite team, with ESPN's image server refused, or with a logged injury report put into the page as it is
-served (the options are at the top of the file). It needs Playwright and a Chromium, which a Claude Code cloud session has and
-`package.json` deliberately does not list. `.claude/agents/verifier.md` defines a `verifier` agent for Claude Code: asked to check
-a change, it builds, runs the four checks, looks at those screenshots and reports what it found, most serious first. It is given no
-editing tools and is told to change nothing; it still has a shell, so that is a rule it follows, not a lock.
+served; `--element` saves a close-up of one thing in place of the slices (`--help` lists the options, and they combine). It needs
+Playwright and a Chromium, which a Claude Code cloud session has and `package.json` deliberately does not list.
+`.claude/agents/verifier.md` defines a `verifier` agent for Claude Code: asked to check a change, it reads the diff, builds the
+page into a temporary folder, runs the four checks, looks at those screenshots, clicks what the change made clickable, and reports
+what it found, most serious first. It is given no editing tools and is told to change nothing; it still has a shell, so that is a
+rule it follows, not a lock. Its instructions were first tried on two changes already published and found a link that opened the
+wrong player, which the four checks and the screenshots had all passed; the click step and the smoke test's link check come from
+that.
 
 `CLAUDE.md` in the repository root is the operating manual Claude Code reads automatically: what builds what, the commands, the
 rules that have bitten us, and the style. `.gitignore` keeps the build output out of commits (`raw/`, `docs/`, `node_modules/`, `__pycache__/`): the workflow builds `docs/` on

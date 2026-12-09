@@ -3,7 +3,10 @@
 // scrolls it so pictures that load on sight are in, and saves the tab in slices.
 //
 //   node page_shots.js docs/index.html [--tabs today,awards] [--out DIR] [--width 1280] [--dark] [--team GS]
-//                                      [--block-espn] [--injuries latest|FILE] [--slices 2] [--scale 1]
+//                                      [--block-espn] [--injuries latest|FILE] [--slices 2] [--scale 1] [--element SELECTOR]
+//
+// The options combine (a phone in dark mode with ESPN refused is --width 390 --dark --block-espn). One run is one width and one mode.
+// Every tab times every slice is a lot of pictures: name the tabs, and use --slices 1 when the top of each is enough.
 //
 //   --tabs        tab names as the page has them (today, teams, shots, leaders, awards, players, stats, outlook, hub, about); all if left out
 //   --width       1280 for a desk, 390 for a phone
@@ -13,6 +16,10 @@
 //   --injuries    put a logged injury report (logs/injuries/<day>.json, or "latest") into the page as it is served, for the parts of
 //                 Today that depend on one; the file on disk is not changed
 //   --slices      how many 1500 px slices of each tab to save, from the top
+//   --scale       2 for a picture twice as sharp, when a detail has to be judged
+//   --element     save a close-up of the first thing on each tab that matches this CSS selector (for example .tytop), in place of the
+//                 slices: a 1500 px slice is too coarse to judge something 90 px tall
+//   --help        print this
 //
 // Needs Playwright and a Chromium: both are preinstalled in a Claude Code cloud session and deliberately not in package.json (a second
 // copy would not find the session's browser). Elsewhere: npm install --no-save playwright, then npx playwright install chromium.
@@ -21,6 +28,10 @@ const fs = require('fs'), path = require('path'), http = require('http'), os = r
 
 const argv = process.argv.slice(2), opt = { tabs: null, out: path.join(os.tmpdir(), 'page_shots'), width: 1280, slices: 2, scale: 1 };
 let pageFile = null;
+if (argv.indexOf('--help') >= 0 || argv.indexOf('-h') >= 0) {   // the comment at the top of this file is the help
+  const lines = fs.readFileSync(__filename, 'utf8').split('\n'), end = lines.findIndex(l => l.slice(0, 2) !== '//');
+  console.log(lines.slice(0, end).map(l => l.replace(/^\/\/ ?/, '')).join('\n')); process.exit(0);
+}
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (a === '--dark') opt.dark = true;
@@ -101,7 +112,7 @@ const server = http.createServer((req, res) => {
     await page.waitForTimeout(1200);
     // walk down the tab so pictures that load when they come into view do, then come back up
     let height = await page.evaluate(() => document.documentElement.scrollHeight);
-    for (let y = 0; y < Math.min(height, opt.slices * 1500 + 900); y += 700) { await page.evaluate(v => window.scrollTo(0, v), y); await page.waitForTimeout(120); }
+    for (let y = 0; y < Math.min(height, 40000); y += 700) { await page.evaluate(v => window.scrollTo(0, v), y); await page.waitForTimeout(120); }   // the whole tab, so the counts below cover all of it
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(300);
@@ -112,7 +123,12 @@ const server = http.createServer((req, res) => {
     });
     height = m.height;
     const files = [];
-    for (let i = 0; i < opt.slices && i * 1500 < height; i++) {
+    if (opt.element) {
+      const el = page.locator(String(opt.element)).first(), f = path.join(opt.out, tab + '-' + tag + '-element.png');
+      if (await el.count() && await el.isVisible()) { await el.scrollIntoViewIfNeeded(); await page.waitForTimeout(250); await el.screenshot({ path: f }); files.push(f); }
+      else files.push('(nothing visible on this tab matches ' + opt.element + ')');
+    }
+    for (let i = 0; !opt.element && i < opt.slices && i * 1500 < height; i++) {
       const f = path.join(opt.out, tab + '-' + tag + '-' + (i + 1) + '.png');
       await page.screenshot({ path: f, fullPage: true, clip: { x: 0, y: i * 1500, width: opt.width, height: Math.min(1500, height - i * 1500) } });
       files.push(f);
