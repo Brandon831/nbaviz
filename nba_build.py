@@ -7,13 +7,16 @@ Builds the NBA dashboard (one self-contained HTML file) from public ESPN data pu
 Raw files are downloaded into --raw the first time and re-downloaded for the current season on every run.
 Static inputs live in ./static (awards.json, defmodel.json, roster.json); the page layout lives in template.html.
 """
-import argparse, base64, datetime as dt, json, math, os, re, sys, urllib.request
+import argparse, base64, datetime as dt, json, math, os, re, sys, urllib.error, urllib.request
 from fractions import Fraction
 import numpy as np, pandas as pd, pyarrow.parquet as pq
 
 # ----------------------------------------------------------------------------- configuration
-SEASONS = [2023, 2024, 2025, 2026, 2027]          # season = year the season ends (2027 = 2026-27)
+# A season is named by the year it ends (2027 = 2026-27). The season in progress is found from the data, not set by hand: CURRENT is
+# only the earliest it can be, and never needs editing. main() moves it forward (current_season, below) once the source has published
+# a later season in which every team has played; --current overrides. The page carries the five most recent seasons.
 CURRENT = 2027
+SEASONS = list(range(CURRENT - 4, CURRENT + 1))
 RELEASES = 'https://github.com/sportsdataverse/sportsdataverse-data/releases/download'
 HERE = os.path.dirname(os.path.abspath(__file__))
 DIVS = {'Atlantic':['BOS','BKN','NY','PHI','TOR'],'Central':['CHI','CLE','DET','IND','MIL'],'Southeast':['ATL','CHA','MIA','ORL','WSH'],
@@ -34,15 +37,17 @@ def readp(path, columns=None):
         if 'abbrev' in c and (d[c].dtype == object or pd.api.types.is_string_dtype(d[c])): d[c] = d[c].astype(object).replace(OLD_CODES)
     return d
 
+_REFRESHED = set()   # files downloaded afresh in this run
 def fetch(raw, kind, y, refresh=False):
     name = {'pbp': f'play_by_play_{y}.parquet', 'box': f'player_box_{y}.parquet', 'sched': f'nba_schedule_{y}.parquet'}[kind]
     tag = {'pbp': 'espn_nba_pbp', 'box': 'espn_nba_player_boxscores', 'sched': 'espn_nba_schedules'}[kind]
     local = os.path.join(raw, f'{kind}{y}.parquet')
-    if refresh or not os.path.exists(local):
+    if (refresh and local not in _REFRESHED) or not os.path.exists(local):
         os.makedirs(raw, exist_ok=True)
         url = f'{RELEASES}/{tag}/{name}'
         print('downloading', url, file=sys.stderr)
         urllib.request.urlretrieve(url, local + '.tmp'); os.replace(local + '.tmp', local)
+        _REFRESHED.add(local)
     return local
 
 # ----------------------------------------------------------------------------- zones (must match template.html exactly)
@@ -109,6 +114,43 @@ def cup_game_id(raw, y):
         return int(r.id.iloc[0]) if len(r) else None
     except Exception as e:
         print('cup lookup failed for', y, e, file=sys.stderr); return None
+
+# ----------------------------------------------------------------------------- which season is in progress
+def season_ready(raw, y, refresh=True):
+    """Has season y begun, as far as the page is concerned? Its three source files must be published, and each must hold at least one
+    regular-season game between known teams: the schedule a finished one, the box scores and the play-by-play one each. That is the
+    morning after opening night (in every season on file the first such game is a real opening night, never a stray row). Returns
+    (ready, why not). With refresh off, only files already in raw/ are looked at."""
+    try:
+        paths = {}
+        for kind in ('sched', 'box', 'pbp'):
+            if not refresh and not os.path.exists(os.path.join(raw, f'{kind}{y}.parquet')): return False, 'its files are not in ' + raw
+            paths[kind] = fetch(raw, kind, y, refresh=refresh)
+        s = readp(paths['sched'], columns=['season_type', 'status_type_completed', 'home_abbreviation', 'away_abbreviation'])
+        s = s[(s.season_type == 2) & s.home_abbreviation.isin(STD) & s.away_abbreviation.isin(STD)]
+        if not len(s): return False, 'its schedule has no regular-season games'
+        if not (s.status_type_completed == True).any(): return False, 'no regular-season game has been played'
+        b = readp(paths['box'], columns=['season_type', 'team_abbreviation'])
+        if not ((b.season_type == 2) & b.team_abbreviation.isin(STD)).any(): return False, 'the box scores have no regular-season game yet'
+        q = readp(paths['pbp'], columns=['season_type', 'home_team_abbrev', 'away_team_abbrev'])
+        if not ((q.season_type == 2) & q.home_team_abbrev.isin(STD) & q.away_team_abbrev.isin(STD)).any(): return False, 'the play-by-play has no regular-season game yet'
+        return True, ''
+    except urllib.error.HTTPError as e:
+        return False, 'the source has not published it' if e.code == 404 else f'the source answered {e.code}'
+    except Exception as e:
+        return False, f'its files could not be read ({e})'
+
+def current_season(raw, floor, refresh=True, today=None):
+    """The season in progress: the latest one, from floor on, that is ready (season_ready). A later season is looked for only once it
+    could have begun, from September of the year the one before it ends, so nothing is asked of the source for most of the year.
+    Returns (year, why the next one is not it yet, or '' if it was not looked for)."""
+    today = today or dt.date.today(); y = floor; why = ''
+    while today >= dt.date(y, 9, 1):
+        ok, why = season_ready(raw, y + 1, refresh)
+        print(f'season {y}-{str(y + 1)[2:]}: ' + ('under way, so it is now the current season' if ok else 'not under way yet (' + why + ')'), file=sys.stderr)
+        if not ok: break
+        y += 1; why = ''
+    return y, why
 
 # ----------------------------------------------------------------------------- shots, standings, badges data (one season)
 def build_season(raw, y, names, cup_id):
@@ -866,13 +908,22 @@ def norm_name(s):
     s = re.sub(r"[^a-z ]", "", s.replace('-', ' '))
     return ' '.join(t for t in s.split() if t not in ('jr', 'sr', 'ii', 'iii', 'iv'))
 
-def team_colors(d):
-    """ESPN's primary and secondary color for each team, as six-digit hex codes (cosmetic: the page falls back to a default without them)."""
-    if not {'team_color', 'team_alternate_color'} <= set(d.columns): return {}
+def team_colors(d, raw=None, y=None):
+    """ESPN's primary and secondary color for each team, as six-digit hex codes (cosmetic: the page falls back to a default without them).
+    From the box scores, then from season y's schedule for any team that has not played yet: in a season's first days the box scores
+    name only a few teams, and the favorite team's theme would fall back to the default until its first game."""
     out = {}
-    for r in d.drop_duplicates('team_abbreviation').itertuples():
-        pc = str(r.team_color or '').lower().lstrip('#'); sc = str(r.team_alternate_color or '').lower().lstrip('#')
-        if re.fullmatch(r'[0-9a-f]{6}', pc): out[r.team_abbreviation] = [pc, sc if re.fullmatch(r'[0-9a-f]{6}', sc) else '']
+    def take(code, pc, sc):
+        pc = str(pc or '').lower().lstrip('#'); sc = str(sc or '').lower().lstrip('#')
+        if code in STD and code not in out and re.fullmatch(r'[0-9a-f]{6}', pc): out[code] = [pc, sc if re.fullmatch(r'[0-9a-f]{6}', sc) else '']
+    if {'team_color', 'team_alternate_color'} <= set(d.columns):
+        for r in d.drop_duplicates('team_abbreviation').itertuples(): take(r.team_abbreviation, r.team_color, r.team_alternate_color)
+    if raw is not None and len(out) < len(STD):
+        try:
+            s = readp(fetch(raw, 'sched', y), columns=['home_abbreviation', 'home_color', 'home_alternate_color', 'away_abbreviation', 'away_color', 'away_alternate_color'])
+            for side in ('home', 'away'):
+                for r in s.drop_duplicates(side + '_abbreviation').itertuples(): take(getattr(r, side + '_abbreviation'), getattr(r, side + '_color'), getattr(r, side + '_alternate_color'))
+        except Exception as e: print('team colors from the schedule skipped:', e, file=sys.stderr)
     return out
 
 def build_blocks(raw, refresh_current=True):
@@ -912,7 +963,7 @@ def build_blocks(raw, refresh_current=True):
     hp = {k: hist[k]['players'] for k in hist}; hs = {k: seasons[k]['stand'] for k in hist}
     leaders = {'key': str(CURRENT), 'asof': cur['asof'], 'games': cur['games'], 'maxg': cur['maxg'], 'tg': cur['tg'], 'players': cur['players'], 'pos': cur.get('pos', {}),
                'hist': hist, 'mem': {'record': record, 'coach': roster['coach'], 'roster': roster['roster'], 'rosterAsOf': roster['rosterAsOf']},
-               'teams': teams, 'tgames': tgames, 'tcolors': team_colors(cur_d), 'onoff': onoff, 'lineups': lineups, 'pairs': pairs, 'lcov': lcov, 'rapm': rapm_all, 'gbox': gbox, 'remaining': remaining_games(raw, CURRENT), 'builtAt': BUILT_AT, 'clutch': clutch, 'race': mvp_race(cur_d, hp, hs), 'sched': games_table(raw, CURRENT)}
+               'teams': teams, 'tgames': tgames, 'tcolors': team_colors(cur_d, raw, CURRENT), 'onoff': onoff, 'lineups': lineups, 'pairs': pairs, 'lcov': lcov, 'rapm': rapm_all, 'gbox': gbox, 'remaining': remaining_games(raw, CURRENT), 'builtAt': BUILT_AT, 'clutch': clutch, 'race': mvp_race(cur_d, hp, hs), 'sched': games_table(raw, CURRENT)}
     shot = {'names': {str(k): v for k, v in names.items()}, 'seasons': seasons}
     return shot, leaders
 
@@ -1051,13 +1102,16 @@ def main():
     ap.add_argument('--history', type=int, default=None, help='also build one data file per finished season back to this end-year (2004 = 2003-04), for the page to load on demand')
     ap.add_argument('--archive-dir', default=None, help='where the season files go (default: a data/ folder beside the page)')
     ap.add_argument('--archive-urls', default=None, help='JSON file mapping end-year to the URL the page should fetch, when the files are hosted elsewhere (default: data/season-<year>.json beside the page)')
-    ap.add_argument('--current', type=int, default=None, help='year the current season ends (2027 = 2026-27); the five most recent seasons are built')
+    ap.add_argument('--current', type=int, default=None, help='year the current season ends (2027 = 2026-27), to override what the build finds from the data; the five most recent seasons are built')
     a = ap.parse_args()
     global CURRENT, SEASONS, BUILT_AT, ARGS
     ARGS = a
     BUILT_AT = a.built_at or dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
-    if a.current:
-        CURRENT = a.current; SEASONS = list(range(CURRENT - 4, CURRENT + 1))
+    next_why = ''
+    if a.current: CURRENT = a.current
+    else: CURRENT, next_why = current_season(a.raw, CURRENT, refresh=not a.no_refresh)
+    SEASONS = list(range(CURRENT - 4, CURRENT + 1))
+    print(f'current season: {CURRENT - 1}-{str(CURRENT)[2:]}' + (' (set with --current)' if a.current else ''), file=sys.stderr)
     if not a.no_refresh:
         for kind in ('pbp', 'box', 'sched'): fetch(a.raw, kind, CURRENT, refresh=True)
         try:   # when the source last published this season's play-by-play, so a stale page can be told apart from a late build
@@ -1095,7 +1149,8 @@ def main():
         print(f'shots {k}: {sb["shots"]["n"]:,} shots to {os.path.basename(path)} ({sb["shots"]["bytes"]/1e6:.2f} MB)', file=sys.stderr)
     shot['tcolors'] = leaders.get('tcolors') or {}   # also in the shot block, so the page can theme itself from the favorite team before the charts read the palette
     print(f"best seasons by the MVP formula: {len(shot['best'])} players; career arcs: {sum(len(v) for v in shot['arc'].values())} player-seasons", file=sys.stderr)
-    leaders['warnings'] = []
+    leaders['warnings'] = []   # shown on the About tab; check_build.py refuses to publish over one (the injury feed apart)
+    leaders['notes'] = []      # shown beside them, and never a reason not to publish
     if getattr(a, 'no_injuries', False): leaders['injuries'] = {}; leaders['injuryNote'] = 'injury report skipped (--no-injuries)'
     else:
         team_keys = {}; player_team = {}; player_names = {}; player_ids = {}
@@ -1134,7 +1189,11 @@ def main():
             fin = sch[notes.str.contains('cup') & notes.str.contains('champ|final') & (sch.status_type_completed == True)]
             if len(fin) and _CUR_CUP is None: leaders['warnings'].append('The NBA Cup championship game has been played but the build did not recognise it, so it is being counted as a regular-season game. Check cup_game_id in nba_build.py against the schedule note "%s".' % fin.notes_headline.iloc[0])
         last_fin = str(CURRENT - 1)
-        if dt.date.today().month >= 7 and last_fin not in awards: leaders['warnings'].append('static/awards.json has no entries for %d-%s yet: add that season\u2019s winners with add_awards.py so badges and the scorecard stay current.' % (CURRENT - 2, last_fin[2:]))
+        # a reminder, not a reason to stop publishing: the season now rolls over by itself, and must not wait for this file
+        if dt.date.today().month >= 7 and last_fin not in awards: leaders['notes'].append('static/awards.json has no entries for %d-%s yet: add that season\u2019s winners with add_awards.py so badges and the scorecard stay current.' % (CURRENT - 2, last_fin[2:]))
+        # the season after this one should be under way by mid November; say so when the source has nothing to show for it
+        if not a.current and dt.date.today() >= dt.date(CURRENT, 11, 10) and next_why:
+            leaders['notes'].append('No %d-%s season has started as far as the data source shows (%s), so this page still shows %d-%s.' % (CURRENT, str(CURRENT + 1)[2:], next_why, CURRENT - 1, str(CURRENT)[2:]))
     except Exception as e:
         print('warning checks skipped:', e, file=sys.stderr)
     try:

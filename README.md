@@ -127,15 +127,22 @@ A few things are files you edit yourself:
 
 ## Rolling over to a new season
 
-When a new season starts and the source publishes its files, run with the new year:
+Nothing has to be done: the build finds the season in progress from the data. `CURRENT` in `nba_build.py` is only the earliest it
+can be and never needs editing. From September of the year a season ends, every build asks the source for the next season's three
+files and moves on to it once each holds a regular-season game (the schedule a finished one, the box scores and the play-by-play
+one each): the morning after opening night. Until then the page stays on the season before. The five most recent seasons are built,
+the oldest of them moves to the archive files, and season labels in the page follow the data. `--current 2028` overrides what the
+build finds. Tried on copies of 2026-27 cut off after opening night (3 games) and after its third day: both pages pass the four
+checks, and team colors come from the schedule for the teams that have not played yet.
 
-```
-python nba_build.py --current 2028 --history 2003
-```
+Still done by hand, once, when a season has ended. None of it stops the page from updating:
 
-In the workflow file, add `--current 2028` to the build command. The five most recent seasons are built, and
-season labels in the page follow the data. Also update `static/awards.json` with the finished season's awards,
-and refresh `static/roster.json`.
+- `static/awards.json`: the finished season's awards (`python add_awards.py 2027 winners.json`). From July the About tab says so
+  when they are missing; that is a reminder and no longer holds back the publish.
+- `static/votes.json`: its award voting (`python add_votes.py 2027 awards_2027.html`).
+- `static/roster.json`, and a refit of the models at most once.
+
+If mid November comes and the source shows no new season, the About tab says so and the page stays on the last one.
 
 ## The award models and their track record
 

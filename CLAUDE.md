@@ -81,10 +81,10 @@ Playwright, which a cloud session has.
 - Push a branch and open a pull request; merging to `main` triggers the deploy workflow.
 
 ## Once a season
-The current season is a year in the code, not the calendar: `CURRENT` in `nba_build.py`, or `--current`. When a new season's files
-are published, "Rolling over to a new season" in `README.md` has the steps (the year in the build and in the workflow's build
-command, the finished season's awards with `add_awards.py`, the roster). The finished season's award voting goes into
-`static/votes.json` with `add_votes.py`. Refit the models at most once.
+The season in progress is found from the data: `CURRENT` in `nba_build.py` is only the earliest it can be, and the build moves on
+to the next season the morning after its opening night (`current_season`; `--current` overrides). Nothing in the workflow changes.
+Still by hand when a season has ended: its awards with `add_awards.py`, its award voting into `static/votes.json` with
+`add_votes.py`, the roster, and a refit of the models at most once. "Rolling over to a new season" in `README.md` has the detail.
 
 ## Before committing
 Run the build and all four checks. If a check fails, fix the cause rather than the check. Keep `README.md` current when behavior changes.

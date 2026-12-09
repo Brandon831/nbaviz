@@ -89,6 +89,7 @@ if not isinstance(leaders.get('injuries'), dict): problems.append('the injury re
 for w in leaders.get('warnings') or []:
     if 'injury report' in w.lower() or w.lower().startswith('injury'): print('note:', w)   # trouble with the injury feed is shown on the About tab but must not block the daily publish
     else: problems.append('WARNING: ' + w)
+for w in leaders.get('notes') or []: print('note:', w)   # reminders and news of the data source: shown on the page, never a reason not to publish
 if leaders.get('roster') is not None and len(leaders['roster'].get('roster', [])) < 13: problems.append('the Grizzlies roster has fewer than 13 players')
 sn = leaders.get('snapshots')
 if not sn or not sn.get('dates'): problems.append('the award tracker (snapshots) is missing')

@@ -4925,7 +4925,7 @@ function init(){
   el('view-about').innerHTML = '<h1>About</h1><div class="lhead"><p class="lede">How this dashboard works, how fresh it is, and how far to trust each piece of it.</p></div>'+
     '<section class="card aboutsec"><h2>Last data refresh</h2><p><b>Games through '+LIB.fmtDay(L.asof, true)+'</b> ('+L.games+' games played this season, no team past '+L.maxg+').</p>'+
       (built ? '<p>This page was built '+esc(new Date(built).toLocaleString('en-US', {dateStyle:'medium', timeStyle:'short'}))+' ('+age(built)+').</p>' : '<p>This build did not record when it was made.</p>')+
-      ((L.warnings || []).map(function(w){ return '<p class="warn">'+esc(w)+'</p>'; }).join(''))+
+      ((L.warnings || []).concat(L.notes || []).map(function(w){ return '<p class="warn">'+esc(w)+'</p>'; }).join(''))+
       (L.injuryLogNote ? '<p class="warn"><b>Reminder.</b> '+esc(L.injuryLogNote)+'</p>' : (L.injuryLogDays ? '<p class="smn">The daily build has logged the injury report for '+L.injuryLogDays+' day'+(L.injuryLogDays === 1 ? '' : 's')+'; after 60 it will ask you to check the report against who actually dressed.</p>' : ''))+
       (stale ? '<p class="warn">That is more than two days ago. If this is your own site, check that the daily update is running (the Actions tab of the repository).</p>' : '')+
       '<p class="smn">New games appear once the data source has published them, usually overnight or the next morning, and the daily update picks them up.</p></section>'+

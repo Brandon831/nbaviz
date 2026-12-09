@@ -19,7 +19,8 @@ def main():
     import nba_build
     files = sorted(glob.glob(os.path.join(HERE, 'logs', 'injuries', '*.json')))
     if not files: sys.exit('no logged reports in logs/injuries/ yet (the daily build writes one per day)')
-    box = pd.read_parquet(nba_build.fetch(a.raw, 'box', nba_build.CURRENT), columns=['game_id', 'game_date', 'team_abbreviation', 'athlete_id', 'minutes', 'did_not_play', 'season_type'])
+    season = nba_build.current_season(a.raw, nba_build.CURRENT)[0]   # the season in progress, as the build finds it
+    box = pd.read_parquet(nba_build.fetch(a.raw, 'box', season), columns=['game_id', 'game_date', 'team_abbreviation', 'athlete_id', 'minutes', 'did_not_play', 'season_type'])
     box = box[box.season_type == 2].copy(); box['game_date'] = pd.to_datetime(box.game_date)
     games = box.drop_duplicates(['game_id', 'team_abbreviation'])[['game_id', 'game_date', 'team_abbreviation']]
     played = set(zip(box[(box.did_not_play == False) & (box.minutes > 0)].game_id, box[(box.did_not_play == False) & (box.minutes > 0)].athlete_id))
