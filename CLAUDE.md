@@ -21,7 +21,7 @@ GitHub Pages from `docs/`. Read `README.md` first for the full picture; this fil
     python nba_build.py --raw raw --out docs/index.html --history 2003
     python check_build.py docs/index.html       # data integrity, leftover markers, JS syntax, deferred shot files
     python check_models.py docs/index.html      # page JavaScript vs awards_models.py on 50 ladders (needs node)
-    node smoke_test.js docs/index.html          # drives every tab in jsdom
+    node smoke_test.js docs/index.html          # drives every tab in jsdom; fails on an error or a link whose data-pid/data-team is empty
     node render_test.js docs/index.html         # draws the shot chart with a real canvas; fails on NaN path commands
 The first full build takes 5 to 10 minutes (the download, then every finished season once); later builds take about 2 minutes.
 Two more take the same argument and print rather than fail: `theme_test.js` (the palette for several favorite teams) and

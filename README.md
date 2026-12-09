@@ -342,8 +342,12 @@ the game as a score line with his team and its points first ("Toronto 117-111 Ch
 shooting line, and ESPN's headshot of him standing on the band's bottom edge. The page works it out itself from that day's box
 scores (`gbox`): most points, fewer minutes if two players match (the build's rule for a game's top scorer), and anyone else on the
 same points is named too; a game without a box score puts forward the top scorer on its schedule row. The band takes that team's
-masthead colors from `NBA_THEME`, whatever the favorite team is (all 30 pass: the number at 3.8:1 or better, the small text at
-7.7:1). Behind everything sits the team's logo in one color, taller than the band so the band cuts its top and bottom off.
+masthead colors from `NBA_THEME`, whatever the favorite team is (all 30 pass on the band's plain ground: the number at 3.8:1 or
+better, the small text at 7.7:1). Behind everything sits the team's logo in one color, taller than the band so the band cuts its
+top and bottom off. Text may sit on the logo, so it is kept pale (15%): over its whitest part the small text is still 4.8:1 or
+better and the white text 7.8:1 for every team. The points number, in the team's accent color, would not be (it measured 2:1 on
+seven teams when the logo ran under it on a phone), so the logo is placed left of the number, and in the top corner on a phone,
+where the number is along the bottom.
 
 **Player photos and the bands they stand on.** Three places show ESPN's headshot of a player: the top-scorer band on Today, the
 player's band at the top of the Shot Charts card (his name and line on his team's colors, the photo at the right, the team's logo
@@ -369,9 +373,10 @@ be noise. `UI.logo(team, px, opt)` in `template.html` returns the markup; new pl
 
 The logos are ESPN's, fetched by the reader's browser from `a.espncdn.com` by the team code the data already uses (64 px beside a
 name, 200 px in a heading, ESPN's dark-background set in dark mode and on the dark bands, no referrer sent, loaded as they scroll
-into view). Nothing is added to the build or the repository. If a logo does not come (ESPN out of reach, or an old code such as SEA
-or NJ in an archived season) the page shows what it showed before logos: the color bar or dot, the lettered scatter mark, or just
-the name; a team that fails once is not asked for again. A past season shows the franchise's current logo. The charts fetch their
+into view). Nothing is added to the build or the repository. If a logo does not come (ESPN out of reach) the page shows what it
+showed before logos: the color bar or dot, the lettered scatter mark, or just the name; a team that fails once is not asked for
+again. The archived seasons carry each franchise under its current code, so a past season shows the current logo (Seattle's
+2007-08 under Oklahoma City's). The charts fetch their
 logos as data URIs instead, because a chart saved as an image cannot fetch anything; the saved image therefore carries them. On a
 phone the standings and recent-results tables give up some cell padding so they still fit with logos.
 
@@ -474,7 +479,7 @@ nba_build.py          the whole build: downloads data, computes everything, writ
 template.html         the page itself (layout, styles and the scripts that draw everything)
 check_build.py        checks a built page before it is published
 check_models.py       runs the page's own award ladders in node and checks them against awards_models.py (needs node)
-smoke_test.js         loads a built page in jsdom and drives the new controls, failing on any runtime error (needs node and jsdom)
+smoke_test.js         loads a built page in jsdom and drives the new controls, failing on any runtime error or any player or team link without a usable id (needs node and jsdom)
 render_test.js        draws the shot chart with a real canvas and fails if any path command carries NaN (needs node, jsdom and @napi-rs/canvas)
 page_shots.js         screenshots of any tab of a built page (desk, phone, dark, ESPN refused, an injury report put in), with the errors it threw (needs Playwright)
 .claude/agents/       verifier.md: a Claude Code agent that checks a change (build, the four checks, screenshots) and reports without changing anything
