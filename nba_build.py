@@ -34,6 +34,19 @@ CV = 5.25 + math.sqrt(23.75**2 - 22**2)
 
 # franchise codes that changed: the data is kept under today's code, with a note on the page
 OLD_CODES = {'NJ': 'BKN', 'SEA': 'OKC', 'NOH': 'NO', 'NOK': 'NO'}
+# What a franchise was before it moved or changed its name, for display. The data stays under today's code (OLD_CODES); the page shows
+# the seasons an entry covers under the old code, name and colors, and the old logo where ESPN still serves one at
+# /i/teamlogos/nba/lrg/trans/<logo>.gif (it does for the SuperSonics and the Bobcats; for the others the page draws the old code on
+# the old color). A season is the year it ends; 'to' is the last season covered and 'from', where given, the first; the first entry
+# that covers a season wins. An old identity is only ever how a past season looks: it is never a choice of favorite team.
+# Colors: ESPN's own for those seasons, except the SuperSonics' and the Nets', where ESPN's are wrong or missing a second color.
+ERAS = {
+    'OKC': [{'to': 2008, 'code': 'SEA', 'name': 'Seattle', 'full': 'Seattle SuperSonics', 'colors': ['00653a', 'ffc200'], 'logo': 'sea'}],
+    'BKN': [{'to': 2012, 'code': 'NJ', 'name': 'New Jersey', 'full': 'New Jersey Nets', 'colors': ['002a60', 'cd1041'], 'logo': None}],
+    'NO': [{'from': 2006, 'to': 2007, 'code': 'NOK', 'name': 'NO/Oklahoma City', 'full': 'New Orleans/Oklahoma City Hornets', 'colors': ['0093b1', 'b4975a'], 'logo': None},
+           {'to': 2013, 'code': 'NOH', 'name': 'New Orleans', 'full': 'New Orleans Hornets', 'colors': ['0093b1', 'b4975a'], 'logo': None}],
+    'CHA': [{'to': 2014, 'code': 'CHA', 'name': 'Charlotte', 'full': 'Charlotte Bobcats', 'colors': ['fe3310', '008ca8'], 'logo': 'cha'}],
+}
 # The teams are the ones in DIVS. A game against any other code is left out everywhere, which is how the All-Star and exhibition sides
 # are dropped (EAST, WEST, STARS...: at most three rows a season in 25 seasons of schedules). A code with this many regular-season
 # games is not one of those: it is a team the build does not know, new or renamed, and its games must not be dropped quietly.
@@ -1207,6 +1220,7 @@ def main():
         path = os.path.join(out_dir2, f'shots-{k}.json'); json.dump(part, open(path, 'w'), separators=(',', ':'))
         sb['shots'] = {'url': urls2.get(f'shots-{k}', f'data/shots-{k}.json'), 'bytes': os.path.getsize(path), 'n': len(base64.b64decode(part['d'])) // 2}
         print(f'shots {k}: {sb["shots"]["n"]:,} shots to {os.path.basename(path)} ({sb["shots"]["bytes"]/1e6:.2f} MB)', file=sys.stderr)
+    shot['eras'] = ERAS   # franchises as they were, for the past seasons the page can show
     shot['tcolors'] = leaders.get('tcolors') or {}   # also in the shot block, so the page can theme itself from the favorite team before the charts read the palette
     print(f"best seasons by the MVP formula: {len(shot['best'])} players; career arcs: {sum(len(v) for v in shot['arc'].values())} player-seasons", file=sys.stderr)
     leaders['league'] = league_report(a.raw, SEASONS, {y: cup_game_id(a.raw, y) for y in SEASONS})

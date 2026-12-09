@@ -60,6 +60,9 @@ Playwright, which a cloud session has.
   `template.html`: `UI.logo(team, px, opt)`, `UI.photo(pid, h, cls)`, `UI.band(el, pid, team, h)` for a band in a team's colors,
   `UI.watermark(team)` for the pale logo behind one. Each falls back when ESPN does not answer (color bar, lettered mark, no
   photo), so a new placement has to leave the page whole without its picture.
+- A past season shows a franchise as it was then (Seattle, New Jersey, the Hornets, the Bobcats): `ERAS` in `nba_build.py` is the
+  table, `UI.era(team, season)` reads it, and those helpers take the season as their last argument. A view with a season menu
+  passes its season; a view of the current season passes none. The favorite-team menu lists today's teams only (`LIB.teamList`).
 
 ## Working in a Claude Code cloud session (claude.ai/code)
 - `scripts/install_pkgs.sh` runs at session start and installs the Python and Node dependencies; `raw/` starts empty, so the first

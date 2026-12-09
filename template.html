@@ -695,6 +695,9 @@ th[aria-sort=ascending]::after{content:" \25B2";font-size:.75em;color:var(--mute
 /* a team's logo (UI.logo in the script): sized by its width and height attributes; .in is a logo set in a line of text */
 .tlogo{object-fit:contain;vertical-align:middle;flex:none}
 .tlogo.in{margin-right:6px;vertical-align:-0.28em}
+/* an old team that has no logo to show: its old code on its old color, the size a logo would be (UI.mono) */
+.tmono{display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:50%;font:700 9px/1 var(--body);font-style:normal;letter-spacing:-.03em;vertical-align:middle}
+.tmono.in{margin-right:6px;vertical-align:-0.28em}
 /* a team's logo in one color in the back of a band (UI.watermark): taller than the band, which cuts its top and bottom off. Text may
    sit on it, so it is kept pale: at this opacity the small grey text is still 4.8:1 or better over the logo's whitest part for every
    team. A number in the team's accent color is not (it fell to 2:1), so a band keeps its number clear of the logo by position. */
@@ -1068,8 +1071,44 @@ NBA_THEME.init(window.NBA_FAV, D.tcolors);
 UI.logoBad = {};
 UI.logoSrc = function(team, big, dark){ var n = big === true ? 200 : (big || 64); return 'https://a.espncdn.com/combiner/i?img=/i/teamlogos/nba/'+(dark ? '500-dark' : '500')+'/'+String(team).toLowerCase()+'.png&w='+n+'&h='+n; };
 UI.logoFallback = function(team, fb){ var c = (D.tcolors || {})[team]; return fb ? '<i class="'+(fb === 'dot' ? 'tdot' : 'scbar')+'" style="background:'+(c && /^[0-9a-f]{6}$/i.test(c[0]) ? '#'+c[0] : 'var(--muted)')+'"></i>' : ''; };
+/* ---------- franchises as they were ----------
+   D.eras (ERAS in nba_build.py) says what a franchise was called before it moved or changed its name, and for which seasons. The data
+   is under today's code everywhere; an era only changes how a past season looks: the old name, code and colors, and the old logo where
+   ESPN still serves one (the old code on the old color where it does not). Every helper below takes the season as its last word and
+   does nothing different without one, so the views of the current season, and the choice of favorite team, never see an old team. */
+UI.era = function(team, season){
+  var list = (D.eras || {})[team], y = +season; if (!list || !y) return null;
+  for (var i = 0; i < list.length; i++) if (y <= list[i].to && (!list[i].from || y >= list[i].from)) return list[i];
+  return null;
+};
+UI.eraOfKey = function(key){ var out = null; Object.keys(D.eras || {}).forEach(function(t){ D.eras[t].forEach(function(e){ if ('era-'+e.code === key) out = e; }); }); return out; };
+UI.teamCode = function(team, season){ var e = UI.era(team, season); return e ? e.code : team; };
+UI.teamName = function(team, season, names){ var e = UI.era(team, season); return e ? e.name : ((names || {})[team] || team); };
+UI.teamColors = function(team, season){ var e = UI.era(team, season); return e ? e.colors : (D.tcolors || {})[team]; };
+/* a set of team names that follows a season: read like the plain {code: name} object it stands in for, but each name is looked up
+   as it is read, for whatever season() says then. A view with a season menu swaps its NAMES for one of these. */
+UI.seasonNames = function(names, season){
+  var o = {}; Object.keys(names).forEach(function(t){ Object.defineProperty(o, t, {enumerable:true, get:function(){ return UI.teamName(t, season(), names); }}); }); return o;
+};
+/* a team menu after its season changed: the names again, in their new alphabetical order, the choice kept */
+UI.relabelTeams = function(sel, names){
+  if (!sel) return; var v = sel.value, first = [], teams = [];
+  Array.prototype.forEach.call(sel.options, function(o){ (/^[A-Z]{2,4}$/.test(o.value) && o.value !== 'ALL' && names[o.value] !== undefined ? teams : first).push(o); });
+  teams.forEach(function(o){ o.textContent = names[o.value]; }); teams.sort(function(a, b){ return a.textContent < b.textContent ? -1 : 1; });
+  first.concat(teams).forEach(function(o){ sel.appendChild(o); }); sel.value = v;
+};
+UI.eraSrc = function(e, n){ return 'https://a.espncdn.com/combiner/i?img=/i/teamlogos/nba/lrg/trans/'+e.logo+'.gif&w='+n+'&h='+n; };   /* ESPN's old 110 px logo, scaled by its server */
+UI.mono = function(e, px, cls){   /* no old logo to show: the old code on the old color */
+  var c = e.colors[0], v = [0, 2, 4].map(function(i){ var x = parseInt(c.substr(i, 2), 16) / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }), lum = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+  return '<i class="tmono'+(cls ? ' '+cls : '')+'" style="width:'+px+'px;height:'+px+'px;font-size:'+Math.max(7, Math.round(px * (e.code.length > 2 ? 0.36 : 0.44)))+'px;background:#'+c+';color:'+(lum > 0.4 ? '#111' : '#fff')+'" title="'+e.full+'">'+e.code+'</i>';
+};
+UI.eraLogo = function(e, px, opt){
+  if (!e.logo || UI.logoBad['era-'+e.code]) return UI.mono(e, px, opt.cls);
+  return '<img class="tlogo'+(opt.cls ? ' '+opt.cls : '')+'" src="'+UI.eraSrc(e, px > 32 ? 220 : 64).replace(/&/g, '&amp;')+'" width="'+px+'" height="'+px+'" alt="" title="'+e.full+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-tm="era-'+e.code+'" data-on="era">';
+};
 UI.logo = function(team, px, opt){
   opt = opt || {}; px = px || 20;
+  var era = opt.season ? UI.era(team, opt.season) : null; if (era) return UI.eraLogo(era, px, opt);
   if (!/^[A-Z]{2,4}$/.test(team || '') || UI.logoBad[team]) return UI.logoFallback(team, opt.fb);
   return '<img class="tlogo'+(opt.cls ? ' '+opt.cls : '')+'" src="'+UI.logoSrc(team, px > 32, opt.dark || NBA_THEME.isDark()).replace(/&/g, '&amp;')+'" width="'+px+'" height="'+px+'" alt="'+(opt.alt ? String(opt.alt).replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '')+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-tm="'+team+'"'+(opt.dark ? ' data-on="dark"' : '')+(opt.fb ? ' data-fb="'+opt.fb+'"' : '')+'>';
 };
@@ -1085,13 +1124,16 @@ document.addEventListener('error', function(e){   /* error events do not bubble,
   /* this one, and every logo of that team that has not arrived either (most are waiting to scroll into view): one failure, not one each */
   Array.prototype.forEach.call(document.querySelectorAll('img.tlogo[data-tm="'+tm+'"]'), function(i){
     if ((i !== n && i.complete && i.naturalWidth > 0) || !i.parentNode) return;
-    var hold = document.createElement('span'); hold.innerHTML = UI.logoFallback(tm, i.getAttribute('data-fb'));
+    var era = /^era-/.test(tm) ? UI.eraOfKey(tm) : null, hold = document.createElement('span');
+    hold.innerHTML = era ? (i.classList.contains('wmark') ? '' : UI.mono(era, i.width || 20, i.classList.contains('in') ? 'in' : '')) : UI.logoFallback(tm, i.getAttribute('data-fb'));
     if (hold.firstChild) i.parentNode.replaceChild(hold.firstChild, i); else i.parentNode.removeChild(i);
   });
 }, true);
 /* the team's logo in one color for the back of a band (.wmark): ESPN's dark-background logo turned grey and screened onto the band, so
    its light parts show as a pale tint and its dark parts drop out. A flat silhouette would turn every round logo into a disc. */
-UI.watermark = function(team, res){   /* res: the picture's size in pixels, 300 unless a small panel asks for less */
+UI.watermark = function(team, res, season){   /* res: the picture's size in pixels, 300 unless a small panel asks for less */
+  var era = season ? UI.era(team, season) : null;
+  if (era) return era.logo && !UI.logoBad['era-'+era.code] ? '<img class="tlogo wmark" src="'+UI.eraSrc(era, 220).replace(/&/g, '&amp;')+'" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-tm="era-'+era.code+'" data-on="era">' : '';
   if (!/^[A-Z]{2,4}$/.test(team || '') || UI.logoBad[team]) return '';
   return '<img class="tlogo wmark" src="'+UI.logoSrc(team, res || 300, true).replace(/&/g, '&amp;')+'" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-tm="'+team+'" data-on="dark">';
 };
@@ -1114,14 +1156,18 @@ document.addEventListener('error', function(e){
 }, true);
 /* a team's band colors as inline custom properties: its masthead recipe from NBA_THEME, whatever the favorite team is
    (--tb the ground, --ta the accent, --tm the quiet text) */
-UI.tones = function(team){ var tk = NBA_THEME.tokens(NBA_THEME.palette(team, D.tcolors), false); return '--tb:'+tk['--mast']+';--ta:'+tk['--gold']+';--tm:'+tk['--mast-muted']; };
+UI.tones = function(team, season){
+  var era = season ? UI.era(team, season) : null, own = {}; if (era) own[era.code] = era.colors;   /* an old team's colors go in under its old code, so that today's team's third color is not borrowed */
+  var tk = NBA_THEME.tokens(era ? NBA_THEME.palette(era.code, own) : NBA_THEME.palette(team, D.tcolors), false); return '--tb:'+tk['--mast']+';--ta:'+tk['--gold']+';--tm:'+tk['--mast-muted'];
+};
 /* dress a band that is already on the page for a player: the colors, the logo behind, the photo. Each is replaced only when the team
    or the player changes, so re-rendering the text around them does not reload a picture. */
-UI.band = function(box, pid, team, h){
+UI.band = function(box, pid, team, h, season){
   if (!box) return;
-  if (box.getAttribute('data-bandteam') !== String(team)){
-    box.setAttribute('data-bandteam', String(team)); box.style.cssText = team ? UI.tones(team) : '';
-    var w = box.querySelector('.wmark'); if (w) w.parentNode.removeChild(w); if (team) box.insertAdjacentHTML('afterbegin', UI.watermark(team));
+  var look = String(team)+'/'+UI.teamCode(team, season);   /* the same franchise in another era is another look */
+  if (box.getAttribute('data-bandteam') !== look){
+    box.setAttribute('data-bandteam', look); box.style.cssText = team ? UI.tones(team, season) : '';
+    var w = box.querySelector('.wmark'); if (w) w.parentNode.removeChild(w); if (team) box.insertAdjacentHTML('afterbegin', UI.watermark(team, 0, season));
   }
   if (box.getAttribute('data-bandpid') !== String(pid)){
     box.setAttribute('data-bandpid', String(pid));
@@ -1132,10 +1178,12 @@ UI.band = function(box, pid, team, h){
 /* the same logos as data URIs, for the charts: a chart saved as an image cannot fetch anything, so its logos have to be inside it.
    UI.logoData['GS'] (or 'GS|d' for the dark set) is the URI, '' when it could not be fetched, undefined until asked for. */
 UI.logoData = {};
-UI.logoFetch = function(teams, dark){
+UI.logoKey = function(tm, dark, season){ var era = season ? UI.era(tm, season) : null; return era ? 'era-'+era.code : tm+(dark ? '|d' : ''); };   /* where UI.logoData keeps a team's logo for a season */
+UI.logoFetch = function(teams, dark, season){
   var jobs = teams.map(function(tm){
-    var k = tm+(dark ? '|d' : ''), had = UI.logoData[k]; if (had !== undefined) return had && had.then ? had : null;
-    var job; try { job = fetch(UI.logoSrc(tm, false, dark), {referrerPolicy:'no-referrer'}).then(function(r){ if (!r.ok) throw new Error('HTTP '+r.status); return r.blob(); }).then(function(b){
+    var era = season ? UI.era(tm, season) : null, k = UI.logoKey(tm, dark, season), had = UI.logoData[k]; if (had !== undefined) return had && had.then ? had : null;
+    if (era && !era.logo){ UI.logoData[k] = ''; return null; }   /* an old team with no logo keeps its lettered mark */
+    var job; try { job = fetch(era ? UI.eraSrc(era, 64) : UI.logoSrc(tm, false, dark), {referrerPolicy:'no-referrer'}).then(function(r){ if (!r.ok) throw new Error('HTTP '+r.status); return r.blob(); }).then(function(b){
       return new Promise(function(done){ var fr = new FileReader(); fr.onload = function(){ UI.logoData[k] = String(fr.result); done(); }; fr.onerror = function(){ UI.logoData[k] = ''; done(); }; fr.readAsDataURL(b); });
     }).catch(function(){ UI.logoData[k] = ''; }); } catch (e) { UI.logoData[k] = ''; return null; }
     return UI.logoData[k] = job;
@@ -1221,8 +1269,8 @@ var ARCH = window.NBA_ARCHIVE = (function(){
     if (m.boxGames && m.scheduled && m.boxGames < 0.97 * m.scheduled) bits.push('ESPN\u2019s box scores for this season cover only '+m.boxGames+' of '+m.scheduled+' games, so season totals, team records and ratings run low.');
     if (m.lineups === 0) bits.push('Substitution records are too thin this far back to rebuild lineups, so there are no on/off or lineup figures.');
     else if (m.lineups && m.lineups < 0.9) bits.push('Lineups could be rebuilt for only '+Math.round(100*m.lineups)+'% of games, so on/off figures are rougher than in recent seasons.');
-    if (+k <= 2008) bits.push('Franchises appear under today\u2019s codes: Seattle as OKC'+(+k <= 2012 ? ', New Jersey as BKN' : '')+'.');
-    else if (+k <= 2012) bits.push('New Jersey appears under today\u2019s code, BKN.');
+    var then = Object.keys(D.eras || {}).map(function(tm){ var e = window.NBA_UI ? window.NBA_UI.era(tm, k) : null; return e ? e.full : ''; }).filter(Boolean).sort();
+    if (then.length) bits.push('Franchises appear as they were that season: '+then.join(', ')+'.');
     return bits.join(' ');
   }
   return {manifest:man, keys:keys, label:label, optionText:optionText, has:function(k){ return !!man[k] || !!(window.SEASONS_REF && SEASONS_REF[k]); }, isLoaded:function(k){ return !!loaded[k] || !deferred(k); }, pending:pending, load:load, note:note, deferred:deferred,
@@ -1462,7 +1510,7 @@ function emptyView(label){
 function recFor(pid, keys){
   var latest = keys.filter(function(k){ return SEASONS[k].idx.has(pid); }).sort().pop();
   var nm = D.names[String(pid)] || ('Player '+pid);
-  return {name:nm, team: latest ? SEASONS[latest].idx.get(pid).team : ''};
+  return {name:nm, team: latest ? SEASONS[latest].idx.get(pid).team : '', season: latest || ''};   /* the season says which era of the franchise to show */
 }
 function seasonSpan(keys){
   var ks = keys.slice().sort();
@@ -1502,7 +1550,7 @@ function buildPlayers(){
   plist = [];
   agg.forEach(function(e){
     var nm = D.names[String(e.pid)] || ('Player '+e.pid);
-    plist.push({pid:e.pid, n:e.n, name:nm, key:norm(nm), label: nm+' \u00B7 '+e.team+' \u00B7 '+fmtInt(e.n)+' FGA'});
+    plist.push({pid:e.pid, n:e.n, name:nm, key:norm(nm), label: nm+' \u00B7 '+UI.teamCode(e.team, e.k)+' \u00B7 '+fmtInt(e.n)+' FGA'});
   });
   plist.sort(function(a,b){ return b.n - a.n; });
 }
@@ -1924,9 +1972,9 @@ function renderHeader(){
   var span = A.label || '';
   document.getElementById('pname').textContent = po ? po.name : 'Select a player';
   var ft = filterText(f);
-  document.getElementById('pmeta').textContent = po ? (po.team+' \u00B7 '+span+' \u00B7 '+typeTxt+' \u00B7 '+fmtInt(tot[1])+' shots'+(ft.length ? ' \u00B7 '+ft.join(', ') : '')) : '';
-  if (po) document.getElementById('pmeta').insertAdjacentHTML('afterbegin', UI.logo(po.team, 22, {cls:'in', dark:true}));   /* the player's team logo before its code */
-  UI.band(document.getElementById('phero'), po ? S.pid : null, po ? po.team : null, 170);   /* his team's colors, its logo behind, his photo */
+  document.getElementById('pmeta').textContent = po ? (UI.teamCode(po.team, po.season)+' \u00B7 '+span+' \u00B7 '+typeTxt+' \u00B7 '+fmtInt(tot[1])+' shots'+(ft.length ? ' \u00B7 '+ft.join(', ') : '')) : '';
+  if (po) document.getElementById('pmeta').insertAdjacentHTML('afterbegin', UI.logo(po.team, 22, {cls:'in', dark:true, season:po.season}));   /* the player's team logo before its code, as the team was that season */
+  UI.band(document.getElementById('phero'), po ? S.pid : null, po ? po.team : null, 170, po ? po.season : '');   /* his team's colors, its logo behind, his photo */
   var cur = SEASONS[SEASON_KEYS[0]], inCur = S.season==='all' || S.season===SEASON_KEYS[0];
   var dt = new Date(cur.asof+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
   document.getElementById('asof').textContent = inCur ? (cur.label+' data through '+dt+' ('+cur.games+(cur.games===1?' game':' games')+(cur.games<100?', small sample':'')+')') : '';
@@ -2075,7 +2123,7 @@ function renderTwins(){
   var html = '<h3>Shot-profile twins</h3><p class="smn">Players whose shots come from the same parts of the floor, out of at least '+minAtt+' attempts in this selection.</p><ol class="twl">';
   out.slice(0,5).forEach(function(o){
     var r = recFor(o.pid, keys), nm = esc(r.name);
-    html += '<li><span class="twn" data-pid="'+o.pid+'" data-keep="1" role="link" tabindex="0" title="Open this player">'+nm+'</span><span class="twt">'+esc(r.team)+'</span><span class="twp">'+Math.round(100*o.ov)+'%</span>'+
+    html += '<li><span class="twn" data-pid="'+o.pid+'" data-keep="1" role="link" tabindex="0" title="Open this player">'+nm+'</span><span class="twt">'+esc(UI.teamCode(r.team, r.season))+'</span><span class="twp">'+Math.round(100*o.ov)+'%</span>'+
       '<button type="button" class="twc" data-cmp="'+o.pid+'" title="Compare '+nm+' with the selected player">Compare</button></li>';
   });
   el.innerHTML = html + '</ol>';
@@ -3261,6 +3309,9 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 var L = JSON.parse(document.getElementById('leaders-data').textContent);
 var APP = window.NBA_APP, TGD = L.tgames || {}, CUR = L.key || '2027';
 var NAMES = window.NBA_TEAMNAMES || {};
+/* this tab shows past seasons, so its team names follow the season being shown: NAMES the chart's and the table's, DNAMES the defense chart's */
+var NOW_NAMES = NAMES, DNAMES;
+NAMES = window.NBA_UI.seasonNames(NOW_NAMES, function(){ return S ? S.season : ''; }); DNAMES = window.NBA_UI.seasonNames(NOW_NAMES, function(){ return tdState ? tdState.season : ''; });
 function el(id){ return document.getElementById(id); }
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function fmtDay(iso){ return new Date(iso+'T12:00:00').toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'}); }
@@ -3417,7 +3468,7 @@ function build(){
 
 /* ---------- team defense shot chart (it used to live on the Scores & teams tab) ---------- */
 var tc = null, tdReady = false, tdState = {team:window.NBA_FAV, season:APP.SEASON_KEYS[0], type:'reg', metric:'diff'};
-function tname(t){ return t === 'ALL' ? 'All teams' : NAMES[t]; }
+function tname(t){ return t === 'ALL' ? 'All teams' : DNAMES[t]; }
 function oppFor(team, keys, type){
   if (team === 'ALL') return leagueOpp(keys, type);   /* every team's opponents together: the league itself */
   var fga = new Array(NZ).fill(0), fgm = new Array(NZ).fill(0);
@@ -3437,19 +3488,20 @@ function leagueOpp(keys, type){
 }
 function ppsOf(a){ var n = 0, p = 0; for (var z=0;z<NZ;z++){ n += a[0][z]; p += ZVAL[z]*a[1][z]; } return n ? p/n : null; }
 function renderTeamDef(){
+  window.NBA_UI.relabelTeams(el('td-team'), DNAMES);   /* the menu's names follow the season shown */
   var keys = tdState.season === 'all' ? APP.EMBEDDED_KEYS : [tdState.season], t = tdState.team, mine = oppFor(t, keys, tdState.type), lg = leagueOpp(keys, tdState.type);
   var span = keys.length === 1 ? APP.SEASONS[keys[0]].label : 'all seasons';
-  var view = APP.zoneView(Float64Array.from(mine[0]), Float64Array.from(mine[1]), Float64Array.from(lg[0]), Float64Array.from(lg[1]), (t === 'ALL' ? 'All opponents' : NAMES[t]+' opponents'), span);
+  var view = APP.zoneView(Float64Array.from(mine[0]), Float64Array.from(mine[1]), Float64Array.from(lg[0]), Float64Array.from(lg[1]), (t === 'ALL' ? 'All opponents' : DNAMES[t]+' opponents'), span);
   tc.setView(view, {metric:tdState.metric, dots:false});
   var shots = mine[0].reduce(function(a,b){ return a+b; }, 0), made = mine[1].reduce(function(a,b){ return a+b; }, 0);
   var rank = null, mp = ppsOf(mine), lp = ppsOf(lg);
   var all = TEAMS.map(function(x){ return {t:x, v:ppsOf(oppFor(x, keys, tdState.type))}; }).filter(function(x){ return x.v != null; }).sort(function(a,b){ return a.v - b.v; });
   all.forEach(function(x, i){ if (x.t === t) rank = i + 1; });
-  el('td-name').textContent = (t === 'ALL' ? 'All teams: where the league shoots' : NAMES[t]+' defense')+' \u00B7 '+span;
+  el('td-name').textContent = (t === 'ALL' ? 'All teams: where the league shoots' : DNAMES[t]+' defense')+' \u00B7 '+span;
   if (t === 'ALL'){
-    el('td-sum').textContent = shots ? 'Every shot against every team: '+made.toLocaleString('en-US')+' of '+shots.toLocaleString('en-US')+' made ('+(100*made/shots).toFixed(1)+'%), '+mp.toFixed(2)+' points per shot. Against the league the colors are neutral by definition; switch to points per shot or shot share to see where and how well the league shoots. The best defense allows '+(all.length ? all[0].v.toFixed(2)+' per shot ('+NAMES[all[0].t]+')' : '')+(all.length ? ', the worst '+all[all.length-1].v.toFixed(2)+' ('+NAMES[all[all.length-1].t]+').' : '.') : 'No shots in this selection.';
+    el('td-sum').textContent = shots ? 'Every shot against every team: '+made.toLocaleString('en-US')+' of '+shots.toLocaleString('en-US')+' made ('+(100*made/shots).toFixed(1)+'%), '+mp.toFixed(2)+' points per shot. Against the league the colors are neutral by definition; switch to points per shot or shot share to see where and how well the league shoots. The best defense allows '+(all.length ? all[0].v.toFixed(2)+' per shot ('+DNAMES[all[0].t]+')' : '')+(all.length ? ', the worst '+all[all.length-1].v.toFixed(2)+' ('+DNAMES[all[all.length-1].t]+').' : '.') : 'No shots in this selection.';
   } else
-  el('td-sum').textContent = shots ? 'Opponents made '+made+' of '+shots+' ('+(100*made/shots).toFixed(1)+'%) and scored '+mp.toFixed(2)+' points per shot against '+NAMES[t]+', against '+lp.toFixed(2)+' for the league. '+(rank ? 'That is the '+(rank === 1 ? 'best' : rank === all.length ? 'weakest' : '#'+rank+' of '+all.length)+' mark in this selection (1 is the stingiest).' : '') : 'No opponent shots in this selection.';
+  el('td-sum').textContent = shots ? 'Opponents made '+made+' of '+shots+' ('+(100*made/shots).toFixed(1)+'%) and scored '+mp.toFixed(2)+' points per shot against '+DNAMES[t]+', against '+lp.toFixed(2)+' for the league. '+(rank ? 'That is the '+(rank === 1 ? 'best' : rank === all.length ? 'weakest' : '#'+rank+' of '+all.length)+' mark in this selection (1 is the stingiest).' : '') : 'No opponent shots in this selection.';
   var rows = '';
   for (var z=0;z<NZ;z++){
     var n = mine[0][z], m = mine[1][z], lr = lg[0][z] ? lg[1][z]/lg[0][z] : null;
@@ -3482,7 +3534,7 @@ function initTeamDef(){
 }
 
 function defenseHtml(){
-  var teamOpts = '<option value="ALL">All teams (the league)</option>'+TEAMS.slice().sort(function(a,b){ return NAMES[a] < NAMES[b] ? -1 : 1; }).map(function(t){ return '<option value="'+t+'">'+NAMES[t]+'</option>'; }).join('');
+  var teamOpts = '<option value="ALL">All teams (the league)</option>'+TEAMS.slice().sort(function(a,b){ return DNAMES[a] < DNAMES[b] ? -1 : 1; }).map(function(t){ return '<option value="'+t+'">'+DNAMES[t]+'</option>'; }).join('');
   return '<section class="card defsec" id="teamdef" aria-labelledby="def-h"><h2 id="def-h">Team defense shot chart</h2>'+
       '<p class="smn">Where opponents take their shots against a team, and how well they make them. Warm zones are where opponents shoot better than the league average, which means weaker defense there.</p>'+
       '<div class="tdctl">'+
@@ -3507,7 +3559,7 @@ function openDefense(t){
 /* ---------- lineups and pairs (the tables come from the Team hub script) ---------- */
 var luTeam = window.NBA_FAV;
 function lineupsHtml(){
-  var opts = '<option value="ALL">All teams</option>'+TEAMS.slice().sort(function(a,b){ return NAMES[a] < NAMES[b] ? -1 : 1; }).map(function(t){ return '<option value="'+t+'">'+NAMES[t]+'</option>'; }).join('');
+  var opts = '<option value="ALL">All teams</option>'+TEAMS.slice().sort(function(a,b){ return NOW_NAMES[a] < NOW_NAMES[b] ? -1 : 1; }).map(function(t){ return '<option value="'+t+'">'+NOW_NAMES[t]+'</option>'; }).join('');
   return '<section class="card lusec" id="lineups" aria-labelledby="lu-h"><h2 id="lu-h">Lineups and duos</h2><p class="smn">The five-man lineups or two-man duos a team has used most, and how they have done. Follows the team highlighted above and the season chosen above.</p><div class="tsrow"><div class="field"><label for="lu-team">Team</label><select id="lu-team">'+opts+'</select></div></div><div id="lu-body"></div></section>';
 }
 function renderLineups(){
@@ -3542,8 +3594,9 @@ function hexRgb(h){ return [parseInt(h.substr(0,2),16), parseInt(h.substr(2,2),1
 function lumOf(rgb){ var c = rgb.map(function(v){ v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126*c[0] + 0.7152*c[1] + 0.0722*c[2]; }
 function contrastOf(a, b){ var x = lumOf(a), y = lumOf(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
 /* the team's primary color fills the dot, its secondary color rings it; if the two are too alike a black or white ring is used, and the letters are black or white, whichever reads better */
+function chartSeason(){ return S.season; }   /* read here, because teamLook has a color of its own called S */
 function teamLook(team){
-  var c = L.tcolors && L.tcolors[team];
+  var c = window.NBA_UI.teamColors(team, chartSeason());
   if (!c || !/^[0-9a-f]{6}$/i.test(c[0])) return null;
   var P = hexRgb(c[0]), S = c[1] && /^[0-9a-f]{6}$/i.test(c[1]) ? hexRgb(c[1]) : null, white = [255,255,255], dark = [0,0,0];
   return {fill:'#'+c[0], stroke: S && contrastOf(P, S) >= 1.8 ? '#'+c[1] : (lumOf(P) > 0.4 ? '#111111' : '#ffffff'), text: contrastOf(P, white) >= contrastOf(P, dark) ? '#ffffff' : '#000000'};
@@ -3597,10 +3650,10 @@ function drawChart(){
   /* each team is drawn as its logo: fetched once as a data URI, so that the saved image carries it too (ESPN's dark set when the page
      is dark). The chart is drawn at once with the lettered dots and again when the logos are in; a team whose logo never comes keeps its
      dot. A highlighted team's logo is larger and sits on a disc ringed in the team's color. */
-  var LU = window.NBA_UI, dark = !!(window.NBA_THEME && window.NBA_THEME.isDark()), lkey = function(tm){ return tm+(dark ? '|d' : ''); };
-  if (teams.some(function(tm){ return LU.logoData[lkey(tm)] === undefined; })) LU.logoFetch(teams, dark).then(function(){ if (el('ts-svg')) drawChart(); });
+  var LU = window.NBA_UI, dark = !!(window.NBA_THEME && window.NBA_THEME.isDark()), lkey = function(tm){ return LU.logoKey(tm, dark, S.season); };
+  if (teams.some(function(tm){ return LU.logoData[lkey(tm)] === undefined; })) LU.logoFetch(teams, dark, S.season).then(function(){ if (el('ts-svg')) drawChart(); });
   order.forEach(function(p){
-    var f = isMarked(p.t), r = f ? rad + 3 : rad, look = f ? teamLook(p.t) : null, dim = S.fade && S.marks.length && !f;
+    var f = isMarked(p.t), r = f ? rad + 3 : rad, look = (f || LU.era(p.t, S.season)) ? teamLook(p.t) : null, dim = S.fade && S.marks.length && !f;   /* an old team with no logo wears its colors always: its letters are its mark */
     var src = LU.logoData[lkey(p.t)], sz = narrow ? (f ? 30 : 24) : (f ? 38 : 30);
     if (typeof src === 'string' && src){
       out += '<g class="td lg'+(f ? ' sel' : '')+(dim ? ' dim' : '')+'" data-team="'+p.t+'" tabindex="'+(p.t === tabbed ? 0 : -1)+'" role="button" aria-label="'+esc(NAMES[p.t])+': '+esc(sx.l)+' '+fmt(sx, DATA[p.t][S.x])+', '+esc(sy.l)+' '+fmt(sy, DATA[p.t][S.y])+'">'+
@@ -3612,7 +3665,7 @@ function drawChart(){
     out += '<g class="td'+(f ? ' sel' : '')+(dim ? ' dim' : '')+'" data-team="'+p.t+'" tabindex="'+(p.t === tabbed ? 0 : -1)+'" role="button" aria-label="'+esc(NAMES[p.t])+': '+esc(sx.l)+' '+fmt(sx, DATA[p.t][S.x])+', '+esc(sy.l)+' '+fmt(sy, DATA[p.t][S.y])+'">'+
       '<circle class="tdring" cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="'+(r + 4)+'"/>'+
       '<circle class="tdc" cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="'+r+'"'+(look ? ' style="fill:'+look.fill+';stroke:'+look.stroke+';stroke-width:3"' : '')+'/>'+
-      '<text x="'+p.x.toFixed(1)+'" y="'+(p.y+3.6).toFixed(1)+'" text-anchor="middle"'+(look ? ' style="fill:'+look.text+'"' : '')+' font-size="'+(narrow ? (f ? 9.5 : 8.5) : (f ? 10.5 : 9.5))+'" font-weight="700">'+p.t+'</text></g>';
+      '<text x="'+p.x.toFixed(1)+'" y="'+(p.y+3.6).toFixed(1)+'" text-anchor="middle"'+(look ? ' style="fill:'+look.text+'"' : '')+' font-size="'+(narrow ? (f ? 9.5 : 8.5) : (f ? 10.5 : 9.5))+'" font-weight="700">'+LU.teamCode(p.t, S.season)+'</text></g>';
   });
   svg.innerHTML = out;
   var notes = [];
@@ -3645,7 +3698,7 @@ function renderTable(){
   }).join('')+'</tr>';
   var rows = sortedTeams().map(function(t){
     var d = DATA[t];
-    return '<tr data-team="'+t+'" class="'+(t === window.NBA_FAV ? 'mem ' : '')+(isMarked(t) ? 'sel' : (S.fade && S.marks.length ? 'dim' : ''))+'"><td class="l">'+NBA_UI.logo(t, 20, {cls:'in'})+'<span class="tmn" role="link" tabindex="0" data-team="'+t+'">'+esc(NAMES[t])+'</span></td><td>'+d.W+'-'+d.L+'</td><td>'+d.G+'</td>'+
+    return '<tr data-team="'+t+'" class="'+(t === window.NBA_FAV ? 'mem ' : '')+(isMarked(t) ? 'sel' : (S.fade && S.marks.length ? 'dim' : ''))+'"><td class="l">'+NBA_UI.logo(t, 20, {cls:'in', season:S.season})+'<span class="tmn" role="link" tabindex="0" data-team="'+t+'">'+esc(NAMES[t])+'</span></td><td>'+d.W+'-'+d.L+'</td><td>'+d.G+'</td>'+
       cols.slice(3).map(function(c){ return '<td'+(c[0] === S.x || c[0] === S.y ? ' class="hl"' : '')+'>'+fmt(SBY[c[0]], d[c[0]])+'</td>'; }).join('')+'</tr>';
   }).join('');
   el('ts-table').querySelector('tbody').innerHTML = rows;
@@ -3661,6 +3714,7 @@ function renderFocus(){
   box.innerHTML = lines.join('')+(marks.length > 1 ? '<button type="button" class="linkbtn hlclear" id="ts-clearhl">Clear all highlights</button> ' : '')+'<button type="button" class="linkbtn" id="ts-opendef">Jump to the '+esc(NAMES[lead])+' defense shot chart \u2193</button><span class="smn hlhint"> Click a team or a row to add or remove it; the last one picked drives the defense chart and the lineups below.</span>';
 }
 function renderAll(){
+  window.NBA_UI.relabelTeams(el('ts-focus'), NAMES);   /* the menu's names follow the season shown */
   DATA = compute(S.season, S.win);
   var sx = SBY[S.x], sy = SBY[S.y], label = (+S.season-1)+'-'+String(S.season).slice(2);
   el('ts-title').textContent = sy.l+' vs. '+sx.l;
@@ -3900,7 +3954,8 @@ LIB.phi = function(x){ return 0.5 * (1 + LIB.erf(x / Math.SQRT2)); };
 <script>
 (function(){
 'use strict';
-var LIB = window.NBA_LIB, L = LIB.L, APP = window.NBA_APP, TD = window.NBA_TEAMDATA, el = LIB.el, esc = LIB.esc, CUR = LIB.CUR, TC = L.tcolors || {}, NAMES = LIB.TEAMS;
+var LIB = window.NBA_LIB, L = LIB.L, APP = window.NBA_APP, TD = window.NBA_TEAMDATA, el = LIB.el, esc = LIB.esc, CUR = LIB.CUR, TC = L.tcolors || {}, NAMES = window.NBA_UI.seasonNames(LIB.TEAMS, function(){ return S ? S.season : ''; });   /* team names as they were in the season shown */
+function tcode(d){ return window.NBA_UI.teamCode(d.team, S.season); }   /* and the code the team went by */
 var F = ['pid','name','team','gp','min','pts','fgm','fga','tpm','tpa','ftm','fta','oreb','dreb','reb','ast','stl','blk','tov','pf','gst'];
 function ARCHGET(k, f){ return window.NBA_ARCHIVE ? window.NBA_ARCHIVE.get(k, f) : undefined; }
 function rowsFor(k){ var src = srcFor(k); return src.players.map(function(a){ var o = {}; F.forEach(function(f, i){ o[f] = a[i]; }); return o; }); }
@@ -4115,7 +4170,7 @@ function renderTable(){
   el('pl-table').querySelector('thead').innerHTML = '<tr>'+cols.map(function(c){ var on = key === c[0]; return '<th scope="col"'+(on ? ' aria-sort="'+(dir === 1 ? 'ascending' : 'descending')+'"' : '')+'><button type="button" class="sortbtn" data-k="'+c[0]+'">'+esc(c[1])+(on ? (dir === 1 ? ' \u25B2' : ' \u25BC') : '')+'</button></th>'; }).join('')+'</tr>';
   var rows = sortedRows(), shown = S.all ? rows : rows.slice(0, 60);
   el('pl-table').querySelector('tbody').innerHTML = shown.map(function(d){
-    return '<tr data-row="'+d.pid+'" class="'+(d.team === window.NBA_FAV ? 'mem ' : '')+(isHl(d.pid) ? 'sel' : (S.fade && S.hls.length ? 'dim' : ''))+'"><td class="l"><span data-pid="'+d.pid+'" role="link" tabindex="0" title="Open this player\u2019s shot chart">'+esc(d.name)+'</span> <button type="button" class="plcardbtn" data-card="'+d.pid+'" title="Open this player\u2019s card">card</button></td><td class="l">'+NBA_UI.logo(d.team, 18, {cls:'in'})+esc(d.team)+'</td><td>'+d.gp+'</td><td>'+fmt({}, d.mpg)+'</td>'+
+    return '<tr data-row="'+d.pid+'" class="'+(d.team === window.NBA_FAV ? 'mem ' : '')+(isHl(d.pid) ? 'sel' : (S.fade && S.hls.length ? 'dim' : ''))+'"><td class="l"><span data-pid="'+d.pid+'" role="link" tabindex="0" title="Open this player\u2019s shot chart">'+esc(d.name)+'</span> <button type="button" class="plcardbtn" data-card="'+d.pid+'" title="Open this player\u2019s card">card</button></td><td class="l">'+NBA_UI.logo(d.team, 18, {cls:'in', season:S.season})+esc(tcode(d))+'</td><td>'+d.gp+'</td><td>'+fmt({}, d.mpg)+'</td>'+
       cols.slice(4).map(function(c){ var se = c[0] === 'orapm' ? d.se_o : c[0] === 'drapm' ? d.se_d : null; return '<td'+(c[0] === S.x || c[0] === S.y ? ' class="hl"' : '')+(se ? ' title="\u00B1'+se.toFixed(1)+' standard error over '+d.rposs.toLocaleString('en-US')+' possessions"' : '')+'>'+fmt(SBY[c[0]], d[c[0]])+(se && d[c[0]] !== null ? '<small class="pm">\u00B1'+se.toFixed(1)+'</small>' : '')+'</td>'; }).join('')+'</tr>';
   }).join('');
   var more = el('pl-more'); more.hidden = rows.length <= 60; more.textContent = S.all ? 'Show only the top 60' : 'Show all '+rows.length+' players';
@@ -4140,7 +4195,7 @@ function showCard(pid){
       return out + (diet.length <= 14 || i % 2 === 0 ? '<text x="'+(x + bw/2).toFixed(1)+'" y="82" text-anchor="middle">'+String(r[0]).slice(2)+'</text>' : ''); }).join('')+'</svg><p class="smn">Shot diet by season (share of attempts): <i class="dk d0"></i>rim <i class="dk d1"></i>paint <i class="dk d2"></i>mid-range <i class="dk d3"></i>above-the-break three <i class="dk d4"></i>corner three.</p>';
   }
   var best = APP && APP.bestOf ? APP.bestOf(pid) : null;
-  card.innerHTML = '<div class="plhead"><h2>'+esc(d.name)+' <span class="smn">'+NBA_UI.logo(d.team, 20, {cls:'in'})+esc(d.team)+', '+LIB.seasonLabel(S.season)+'</span></h2><div class="plactions"><button type="button" class="chip" id="plc-shots">Shot chart</button>'+(best ? '<button type="button" class="chip" id="plc-best">Best season ('+LIB.seasonLabel(best.key)+')</button>' : '')+'<button type="button" class="chip" id="plc-close">Close</button></div></div>'+
+  card.innerHTML = '<div class="plhead"><h2>'+esc(d.name)+' <span class="smn">'+NBA_UI.logo(d.team, 20, {cls:'in', season:S.season})+esc(tcode(d))+', '+LIB.seasonLabel(S.season)+'</span></h2><div class="plactions"><button type="button" class="chip" id="plc-shots">Shot chart</button>'+(best ? '<button type="button" class="chip" id="plc-best">Best season ('+LIB.seasonLabel(best.key)+')</button>' : '')+'<button type="button" class="chip" id="plc-close">Close</button></div></div>'+
     '<div class="plline">'+line+'<span class="plstat"><b>'+d.gp+'</b>games</span></div>'+imp+
     '<div class="plgrid"><div><h3>Career arc</h3>'+(APP ? APP.arcSvg(pid) || '<p class="smn">Fewer than two seasons on file.</p>' : '')+'</div><div><h3>Honors</h3>'+(honors.length ? '<ul class="plhon">'+honors.map(function(h){ return '<li>'+esc(h)+'</li>'; }).join('')+'</ul>' : '<p class="smn">None on file.</p>')+(APP ? '<div class="plbadges">'+APP.badgesFor(pid)+'</div>' : '')+'</div><div><h3>Vote history</h3>'+votes+'</div><div><h3>Shot diet</h3>'+(dietHtml || '<p class="smn">Not enough shots on file.</p>')+'</div></div>';
   card.hidden = false; if (card.scrollIntoView) card.scrollIntoView({behavior:'smooth', block:'start'});
@@ -4154,7 +4209,7 @@ function renderFocus(){
   var box = el('pl-focus'), ds = S.hls.map(function(pid){ return DATA.filter(function(x){ return x.pid === pid; })[0]; }).filter(Boolean);
   if (!ds.length){ box.innerHTML = ''; return; }
   var sy = SBY[S.y], sx = SBY[S.x];
-  box.innerHTML = ds.map(function(d){ return '<span class="hlrow"><b>'+esc(d.name)+'</b> ('+esc(d.team)+', '+d.gp+' games, '+d['mpg'].toFixed(1)+' minutes a game): '+esc(sy.l)+' <b>'+fmt(sy, d[S.y])+'</b>'+(rankText(d, S.y))+'; '+esc(sx.l)+' <b>'+fmt(sx, d[S.x])+'</b>'+(rankText(d, S.x))+'. <button type="button" class="linkbtn plopen" data-open="'+d.pid+'">chart \u203A</button> <button type="button" class="hlx" data-unhl="'+d.pid+'" aria-label="Remove '+esc(d.name)+' from the highlights">\u00D7</button></span>'; }).join('')+
+  box.innerHTML = ds.map(function(d){ return '<span class="hlrow"><b>'+esc(d.name)+'</b> ('+esc(tcode(d))+', '+d.gp+' games, '+d['mpg'].toFixed(1)+' minutes a game): '+esc(sy.l)+' <b>'+fmt(sy, d[S.y])+'</b>'+(rankText(d, S.y))+'; '+esc(sx.l)+' <b>'+fmt(sx, d[S.x])+'</b>'+(rankText(d, S.x))+'. <button type="button" class="linkbtn plopen" data-open="'+d.pid+'">chart \u203A</button> <button type="button" class="hlx" data-unhl="'+d.pid+'" aria-label="Remove '+esc(d.name)+' from the highlights">\u00D7</button></span>'; }).join('')+
     (ds.length > 1 ? '<button type="button" class="linkbtn hlclear" id="pl-clearhl">Clear all highlights</button> ' : '')+'<span class="smn hlhint">Click a dot or a row to add or remove a player.</span>';
 }
 function rankText(d, k){
@@ -4163,6 +4218,7 @@ function rankText(d, k){
   return ' (#'+(better + 1)+' of '+n+')';
 }
 function renderAll(){
+  window.NBA_UI.relabelTeams(el('pl-team'), NAMES);   /* the menu's names follow the season shown */
   DATA = eligible(); var sx = SBY[S.x], sy = SBY[S.y], label = LIB.seasonLabel(S.season);
   el('pl-title').textContent = sy.l+' vs. '+sx.l;
   el('pl-sub').textContent = label+' \u00B7 '+DATA.length+' players \u00B7 '+(S.frac ? S.frac*100+'%+ of team games' : 'any number of games')+(S.mpg ? ', '+S.mpg+'+ minutes a game' : '')+(S.team ? ', '+NAMES[S.team] : '')+'. Dots use team colors; dashed lines mark the average of the players shown.';
@@ -4177,7 +4233,7 @@ function renderAll(){
 }
 function tip(d, p){
   var wrap = el('pl-wrap'), t = el('pl-tip'), sx = SBY[S.x], sy = SBY[S.y], sc = el('pl-svg').getBoundingClientRect().width / V.W || 1;
-  t.innerHTML = '<b>'+esc(d.name)+'</b>'+esc(d.team)+' \u00B7 '+d.gp+' GP \u00B7 '+d.mpg.toFixed(1)+' MPG<br>'+esc(sy.l)+': <strong>'+fmt(sy, d[S.y])+'</strong>'+rankText(d, S.y)+'<br>'+esc(sx.l)+': <strong>'+fmt(sx, d[S.x])+'</strong>'+rankText(d, S.x);
+  t.innerHTML = '<b>'+esc(d.name)+'</b>'+esc(tcode(d))+' \u00B7 '+d.gp+' GP \u00B7 '+d.mpg.toFixed(1)+' MPG<br>'+esc(sy.l)+': <strong>'+fmt(sy, d[S.y])+'</strong>'+rankText(d, S.y)+'<br>'+esc(sx.l)+': <strong>'+fmt(sx, d[S.x])+'</strong>'+rankText(d, S.x);
   t.style.opacity = 1; var tw = t.offsetWidth, th = t.offsetHeight, x = p.x * sc + 14, y = p.y * sc - th / 2;
   if (x + tw > wrap.clientWidth) x = p.x * sc - tw - 14; t.style.left = Math.max(0, x)+'px'; t.style.top = Math.max(0, Math.min(wrap.clientHeight - th, y))+'px';
 }
