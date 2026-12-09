@@ -433,10 +433,13 @@ phone the standings and recent-results tables give up some cell padding so they 
 Charts) now show the franchise as it was then: Seattle SuperSonics through 2007-08, New Jersey Nets through 2011-12, New Orleans
 Hornets through 2012-13 (New Orleans/Oklahoma City in 2005-06 and 2006-07), Charlotte Bobcats from 2004-05 through 2013-14 (there
 was no Charlotte team in the two seasons before). The old name, the old code (SEA, NJ, NOH, NOK), the old colors on the bands, the
-chart marks and the Player Stats dots, and the old logo where ESPN still serves one, which it does for the SuperSonics and the
-Bobcats (a 110 px image from its older logo set). For the Nets and the Hornets ESPN's older paths return today's logos, so those
-teams get their old code on their old color, the size a logo would be; the letters are drawn by CSS, so a downloaded table or a
-screen reader gets the code once, from the words beside the mark. Team menus on those tabs are renamed and re-sorted with the
+chart marks and the Player Stats dots, and the old logo. ESPN still serves all four from its older logo folders, which were never
+updated when the teams changed, but at the small sizes of their day: 110 px for the SuperSonics and the Bobcats
+(`lrg/trans/sea`, `lrg/trans/cha`), 80 px for the Hornets (`med/trans/no`) and 50 px for the Nets (`sml/trans/nj`). The obvious
+codes do not work (`njn` and `nor` return today's Nets and Pelicans), which is why these were first thought missing. They are
+sharp beside a name and in the charts; behind a band, only the 110 px ones are used, because the smaller ones stretched to that
+size are a smear. If ESPN stops answering for one, the page draws the old code on the old color, the size a logo would be; its
+letters are drawn by CSS, so a downloaded table or a screen reader gets the code once, from the words beside the mark. Team menus on those tabs are renamed and re-sorted with the
 season, badges name the team by its old code, and the jump from a past season's chart to the defense chart lands on that season.
 `ERAS` in `nba_build.py` is the table (the build passes it to the page as `eras`); `UI.era(team, season)` reads it. `UI.logo`
 takes the season in its options (`{season: ...}`); `UI.tones`, `UI.watermark`, `UI.band` and `UI.logoFetch` take it as their last
