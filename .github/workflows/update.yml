@@ -33,14 +33,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
           cache: pip
       - run: pip install -r requirements.txt
       - name: Keep finished seasons between runs
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: raw
           key: raw-finished-seasons-v2-${{ hashFiles('nba_build.py') }}
@@ -63,7 +63,7 @@ jobs:
           fi
       - name: Keep the injury log as an artifact too
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: injury-log
           path: logs/injuries
@@ -71,7 +71,7 @@ jobs:
           retention-days: 90
       # The other three checks run the page's own JavaScript, so they need node and the two packages package.json lists. They come
       # after the injury log is kept, so a failure here costs the publish and nothing else: the site stays on the last good build.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Install what the page tests need
@@ -82,7 +82,7 @@ jobs:
         run: node smoke_test.js docs/index.html
       - name: Draw the shot chart on a real canvas
         run: node render_test.js docs/index.html
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: docs
 
@@ -94,4 +94,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
