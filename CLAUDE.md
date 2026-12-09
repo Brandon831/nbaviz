@@ -11,8 +11,8 @@ GitHub Pages from `docs/`. Read `README.md` first for the full picture; this fil
   `/*MASTPHOTOS*/`. `awards_models.py` is the Python mirror of the page's award ladders; the two must agree.
 - `static/` holds the hand-maintained inputs: `awards.json`, `votes.json` (the real award voting, one season added each summer),
   `defmodel.json`, `awardfit.json`, `gamemodel.json`, `roster.json`, `mast_photo_<TEAM>.webp`.
-- `.github/workflows/update.yml` builds and deploys four times a day and on every push to `main`. Of the four checks below it runs
-  only `check_build.py`.
+- `.github/workflows/update.yml` builds and deploys four times a day and on every push to `main`. It runs the four checks below on
+  the page it built and publishes only if all four pass; a failed run leaves the site on the last good build.
 - `raw/`, `docs/`, `node_modules/` and `__pycache__/` are build output and are listed in `.gitignore`.
 
 ## The commands
@@ -21,11 +21,14 @@ GitHub Pages from `docs/`. Read `README.md` first for the full picture; this fil
     python nba_build.py --raw raw --out docs/index.html --history 2003
     python check_build.py docs/index.html       # data integrity, leftover markers, JS syntax, deferred shot files
     python check_models.py docs/index.html      # page JavaScript vs awards_models.py on 50 ladders (needs node)
-    node smoke_test.js docs/index.html          # drives every tab in jsdom
+    node smoke_test.js docs/index.html          # drives every tab in jsdom; fails on an error or a link whose data-pid/data-team is empty
     node render_test.js docs/index.html         # draws the shot chart with a real canvas; fails on NaN path commands
 The first full build takes 5 to 10 minutes (the download, then every finished season once); later builds take about 2 minutes.
 Two more take the same argument and print rather than fail: `theme_test.js` (the palette for several favorite teams) and
 `scan_test.js` (NaN, empty cells, duplicate ids and unlabeled controls on every tab).
+`node page_shots.js docs/index.html --tabs today,awards` saves screenshots of those tabs and prints the errors the page threw; its
+options (phone width, dark mode, favorite team, ESPN refused, an injury report put in) are at the top of the file. It needs
+Playwright, which a cloud session has.
 
 ## Rules that have bitten us
 1. `nba_build.py`, `template.html` and `check_build.py` change together. A template newer than the build leaves a marker behind and
@@ -85,3 +88,5 @@ command, the finished season's awards with `add_awards.py`, the roster). The fin
 
 ## Before committing
 Run the build and all four checks. If a check fails, fix the cause rather than the check. Keep `README.md` current when behavior changes.
+For a change to what the page shows, have the `verifier` agent (`.claude/agents/verifier.md`) check it as well: it builds, runs the
+checks, looks at screenshots and reports, and changes nothing. Tell it which tabs the change touches and what to look for.

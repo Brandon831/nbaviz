@@ -59,6 +59,10 @@ setTimeout(() => {
   step('grindhouse x link', () => { if (w.NBA_NAV) w.NBA_NAV.show('hub'); out.push('xfollow: ' + (d.querySelector('.xfollow') ? d.querySelector('.xfollow').textContent.trim().slice(0, 30) : 'none')); });
   setTimeout(() => { const SR2 = w.SEASONS_REF || {}; console.log('after waiting: season arrays loaded: ' + Object.keys(SR2).filter(k => SR2[k].arr).join(',') + ' | shot chart season now ' + (w.NBA_APP.getView().season) + ' | errors so far ' + errors.length); process.exit(errors.length ? 1 : 0); }, 2500);
   const SR = w.SEASONS_REF || {}; out.push('season arrays loaded: ' + Object.keys(SR).filter(k => SR[k].arr).join(',') + ' | deferred pending: ' + Object.keys(SR).filter(k => !SR[k].arr).join(','));
+  // every name that opens a player or a team has to carry the id it opens: an empty or garbled one sends the reader to "Player 0"
+  const badLinks = Array.from(d.querySelectorAll('[data-pid], [data-team]')).filter(n => (n.hasAttribute('data-pid') && !/^\d+$/.test(n.getAttribute('data-pid'))) || (n.hasAttribute('data-team') && !/^[A-Z]{2,4}$/.test(n.getAttribute('data-team'))));
+  out.push('links by player or team id: ' + d.querySelectorAll('[data-pid], [data-team]').length + ', without a usable id: ' + badLinks.length);
+  if (badLinks.length) errors.push('links without a usable id: ' + badLinks.length + ', e.g. ' + badLinks.slice(0, 3).map(n => n.outerHTML.slice(0, 110)).join(' ; '));
   console.log(out.join('\n'));
   console.log('\nERRORS: ' + errors.length); errors.slice(0, 12).forEach(e => console.log(' - ' + String(e).split('\n').slice(0, 3).join(' | ')));
 }, 3500);
